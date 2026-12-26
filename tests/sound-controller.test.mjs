@@ -37,7 +37,7 @@ test('import, numeric edits, audition and overlapping absolute audio lanes',{ski
  await page.locator('#closeSoundDialog').click();let g=await geometry(page);assert.equal(g.cards.length,2);assert.equal(g.cards[0].start,1.25);assert.equal(g.cards[0].range,1);assert.notEqual(g.cards[0].cross,g.cards[1].cross);
  await page.locator('#timelineZoom').click();await page.locator('#timelineZoom').click();
  await page.evaluate(()=>{const el=document.querySelector('#clips');el.scrollLeft=200;el.dispatchEvent(new Event('scroll'))});await geometry(page);
- for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390},{width:568,height:320}]){await page.setViewportSize(viewport);g=await geometry(page);assert.equal(g.vertical,viewport.width>viewport.height);const size=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]);assert.ok(size[0]<=viewport.width+1&&size[1]<=viewport.height+1,JSON.stringify({viewport,size}))}
+ for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390},{width:568,height:320}]){await page.setViewportSize(viewport);g=await geometry(page);assert.equal(g.vertical,false);const size=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]);assert.ok(size[0]<=viewport.width+1&&size[1]<=viewport.height+1,JSON.stringify({viewport,size}))}
  assert.deepEqual(errors,[]);
 });
 test('drag changes only audio start, suppresses release click and Undo restores it',{skip},async t=>{

@@ -43,7 +43,7 @@ test('ruler, playhead and true-duration cards remain aligned across zoom, scroll
  const total=g.scenes.reduce((n,c)=>n+c.duration,0);
  assert.ok(Math.abs(g.head-(total*.4*g.scale-g.offset))<1.1);
  for(const viewport of [{width:390,height:844},{width:844,height:390},{width:568,height:320}]){
-  await page.setViewportSize(viewport);await assertGeometry(page,viewport.width>viewport.height);
+  await page.setViewportSize(viewport);await assertGeometry(page,false);
  }
  assert.deepEqual(errors,[]);
 });
@@ -95,7 +95,7 @@ test('multi-scene lanes share proportional positions, gaps and scroll without se
  await page.evaluate(()=>{const seek=document.querySelector('#seek');seek.value=950;seek.dispatchEvent(new Event('input',{bubbles:true}));const lane=document.querySelector('#sceneTrack');lane.scrollLeft=200;lane.dispatchEvent(new Event('scroll'))});
  await assertGeometry(page,false);
  assert.equal(await page.locator('#sceneTrack .scene-card.active').getAttribute('data-scene-id'),active);
- await page.setViewportSize({width:844,height:390});await assertGeometry(page,true);
+ await page.setViewportSize({width:844,height:390});await assertGeometry(page,false);
  assert.deepEqual(errors,[]);
 });
 test('actual adjacent dialogue drag transfers ownership between scenes', {skip}, async t=>{

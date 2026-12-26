@@ -67,30 +67,6 @@
 .clip.drop-before::before,.clip.drop-after::after{content:'';position:absolute;top:0;bottom:0;width:4px;background:var(--accent);border-radius:3px;z-index:5;box-shadow:0 0 0 1px var(--paper);pointer-events:none}
 .clip.drop-before::before{left:0}.clip.drop-after::after{right:0}
 
-body[data-layout=landscape][data-mobile-panel=""] .timeline .timeline-track{display:flex;flex-direction:row;flex:1 1 0;min-height:0;align-items:flex-start}
-body[data-layout=landscape][data-mobile-panel=""] .timeline-track .ruler-window{width:44px;min-width:44px;flex:0 0 44px;height:var(--ruler-viewport,100%);border-bottom:0;border-right:1px solid var(--line);cursor:ns-resize}
-body[data-layout=landscape][data-mobile-panel=""] .time-ruler{height:var(--ruler-size,0px);width:100%;text-align:right}
-body[data-layout=landscape][data-mobile-panel=""] .time-ruler span{left:0;right:0;top:var(--tick);padding:0 8px 0 0;height:auto;transform:translateY(-50%)}
-body[data-layout=landscape][data-mobile-panel=""] .time-ruler span.first{transform:none}
-body[data-layout=landscape][data-mobile-panel=""] .time-ruler span:after{width:3px;height:1px;right:0;left:auto;top:50%;bottom:auto}
-body[data-layout=landscape][data-mobile-panel=""] .time-ruler span.major:after{width:6px}
-body[data-layout=landscape][data-mobile-panel=""] .time-ruler span.first:after{top:0}
-body[data-layout=landscape][data-mobile-panel=""] .timeline-playhead{width:auto;height:2px;top:var(--head-pos);bottom:auto;left:0;right:0;transform:translateY(-1px)}
-body[data-layout=landscape][data-mobile-panel=""] .timeline-playhead:before{left:0;top:50%;transform:translateY(-50%);border-radius:2px 5px 5px 2px}
-body[data-layout=landscape][data-mobile-panel=""] .timeline .clips{flex-direction:column;flex:1 1 0;align-self:stretch;min-height:0;height:auto;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
-body[data-layout=landscape][data-mobile-panel=""] .timeline .clips .clip{width:100%;height:var(--clip-size);flex:0 0 var(--clip-size)!important;min-width:0!important;min-height:0!important;touch-action:pan-y;padding:4px 25px 5px 7px}
-body[data-layout=landscape][data-mobile-panel=""] .clip-meter{left:auto;right:2px;top:0;bottom:0;width:18px;height:auto;border-radius:0 7px 7px 0}
-body[data-layout=landscape][data-mobile-panel=""] .clip-hold{left:0;right:0;top:var(--speech-end,75%);bottom:0}
-body[data-layout=landscape][data-mobile-panel=""] .clip-meter i{left:4px;right:4px;width:auto;height:1.5px;top:var(--speech-mark);bottom:auto}
-body[data-layout=landscape][data-mobile-panel=""] .clip.drop-before:before,body[data-layout=landscape][data-mobile-panel=""] .clip.drop-after:after{left:0;right:0;height:4px;width:auto;top:auto;bottom:auto}
-body[data-layout=landscape][data-mobile-panel=""] .clip.drop-before:before{top:0}
-body[data-layout=landscape][data-mobile-panel=""] .clip.drop-after:after{bottom:0}
-body[data-layout=landscape][data-mobile-panel=""] .clip-trim{cursor:ns-resize;width:26px!important;min-width:26px;height:22px!important;min-height:22px!important;right:1px;bottom:0}
-body[data-layout=landscape][data-mobile-panel=""] .clip-trim span{border:0;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;width:12px;height:6px}
-body[data-layout=landscape][data-mobile-panel=""] .tiny-clip .clip-role{display:block}
-body[data-layout=landscape][data-mobile-panel=""] .tiny-clip .clip-top{grid-template-columns:22px minmax(0,1fr)}
-body[data-layout=landscape][data-mobile-panel=""] .tiny-clip .clip-top .clip-grip{width:22px}
-body[data-layout=landscape][data-mobile-panel=""] .timeline .scrub{height:16px;min-height:16px;flex:0 0 16px}
 body[data-layout=landscape] .timeline-zoom{display:grid;place-items:center;width:32px!important;min-width:32px;padding:0!important;height:36px!important;min-height:36px}
 body[data-layout=landscape] .timeline-zoom span{display:none}
 body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""])[data-tracks="closed"] .timeline-track{display:none}
@@ -152,27 +128,8 @@ body[data-layout=portrait] .canvas-help svg,body[data-layout=landscape] .canvas-
 body[data-layout=portrait] .timeline .timeline-track .clips{height:70px;min-height:70px}
 body[data-layout=portrait] .timeline-track .scene-track{height:28px;flex-basis:28px}
 body[data-layout=portrait] #sceneTrack .scene-card{padding-block:1px}
-body[data-layout=landscape][data-mobile-panel=""] .timeline-track .ruler-window{width:38px;min-width:38px;flex-basis:38px}
-body[data-layout=landscape][data-mobile-panel=""] .timeline-track .scene-track{flex:0 0 51px;width:51px;min-width:0;height:var(--lane-viewport,100%);flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
-body[data-layout=landscape][data-mobile-panel=""] #sceneTrack .scene-card{width:100%;height:var(--clip-size);flex:0 0 var(--clip-size)!important;grid-template-columns:minmax(0,1fr);grid-template-rows:22px 15px minmax(0,1fr) auto;gap:1px;justify-items:center;align-items:start;padding:2px 3px;touch-action:pan-y}
-body[data-layout=landscape][data-mobile-panel=""] #sceneTrack .compact-scene{grid-template-rows:22px minmax(0,1fr)}
-body[data-layout=landscape][data-mobile-panel=""] #sceneTrack .tiny-scene{grid-template-rows:minmax(0,1fr);align-items:center}
-body[data-layout=landscape][data-mobile-panel=""] #sceneTrack .scene-card .scene-name{max-width:100%;text-align:center;font-size:10px;line-height:14px}
-body[data-layout=landscape][data-mobile-panel=""] #sceneTrack .scene-card .scene-duration{font-size:9px}
-body[data-layout=landscape][data-mobile-panel=""] .timeline .timeline-track .clips{flex-direction:column;flex:1 1 0;height:auto;min-height:0}
-body[data-layout=landscape][data-mobile-panel=""] .timeline .clips .timeline-gap{width:100%;height:var(--clip-size);min-height:0}
-body[data-layout=landscape][data-mobile-panel=""] .timeline .clips .clip{padding-inline:4px 22px}
-body[data-layout=landscape][data-mobile-panel=""] .clip-top{gap:2px;grid-template-columns:18px minmax(0,1fr) auto}
-body[data-layout=landscape][data-mobile-panel=""] .clip-top .clip-grip{width:18px}
-body[data-layout=landscape][data-mobile-panel=""] .clip-top .clip-duration{font-size:9px}
-body[data-layout=landscape][data-mobile-panel=""] .clip-meter{width:15px}
 @media(max-width:650px) and (orientation:landscape){
- body[data-layout=landscape][data-mobile-panel=""] .timeline-track .ruler-window{width:32px;min-width:32px;flex-basis:32px}
- body[data-layout=landscape][data-mobile-panel=""] .timeline-track .scene-track{width:38px;flex-basis:38px}
- body[data-layout=landscape][data-mobile-panel=""] #sceneTrack .scene-card{padding-inline:1px}
- body[data-layout=landscape][data-mobile-panel=""] .clip-top{grid-template-columns:18px minmax(0,1fr)}
- body[data-layout=landscape][data-mobile-panel=""] .clip-top .clip-duration{display:none}
-}
+     }
 @media(max-height:640px) and (orientation:portrait){
  body[data-layout=portrait] .timeline{gap:3px;padding:6px}
  body[data-layout=portrait] .timeline-track .scene-track{height:25px;flex-basis:25px}
@@ -215,22 +172,8 @@ body[data-layout=landscape][data-mobile-panel=""] .clip-meter{width:15px}
 body[data-layout=portrait] #soundTrack{height:calc(min(var(--sound-lanes,1),2)*22px);max-height:44px}
 body[data-layout=portrait] #soundTrack .sound-lane-content{height:calc(var(--sound-lanes,1)*22px)}
 body[data-layout=portrait] #soundTrack .sound-clip{height:18px;top:calc(var(--sound-row,0)*22px + 2px)}
-body[data-layout=landscape][data-mobile-panel=""] .timeline-track #soundTrack{
- flex:0 0 calc(min(var(--sound-lanes,1),2)*18px);width:calc(min(var(--sound-lanes,1),2)*18px);max-width:36px;height:var(--lane-viewport,100%);max-height:none;align-self:flex-start;touch-action:pan-y pan-x;
-}
-body[data-layout=landscape][data-mobile-panel=""] .sound-lane-content{width:calc(var(--sound-lanes,1)*18px);height:var(--sound-extent,0px)}
-body[data-layout=landscape][data-mobile-panel=""] .sound-clip{top:var(--sound-start);left:calc(var(--sound-row,0)*18px + 1px);height:var(--sound-size,0px);width:16px;flex-direction:column;gap:1px;padding:0 0 3px;overflow:hidden}
-body[data-layout=landscape][data-mobile-panel=""] .sound-clip .sound-move{width:100%;min-width:0;height:20px;flex:0 0 20px}
-body[data-layout=landscape][data-mobile-panel=""] .sound-clip-name{display:none}
-body[data-layout=landscape][data-mobile-panel=""] .sound-clip-end{font-size:11px;flex:none}
-body[data-layout=landscape][data-mobile-panel=""] .sound-clip.sound-clipped{border-radius:6px 6px 1px 1px}
-body[data-layout=landscape][data-mobile-panel=""] .sound-clip.sound-clipped::after{top:auto;left:0;right:0;bottom:0;width:auto;height:2px}
-body[data-layout=landscape][data-mobile-panel=""] .sound-outside-label{display:none}
 @media(max-width:650px) and (orientation:landscape){
- body[data-layout=landscape][data-mobile-panel=""] .timeline-track #soundTrack{flex-basis:calc(min(var(--sound-lanes,1),2)*14px);width:calc(min(var(--sound-lanes,1),2)*14px);max-width:28px}
- body[data-layout=landscape][data-mobile-panel=""] .sound-lane-content{width:calc(var(--sound-lanes,1)*14px)}
- body[data-layout=landscape][data-mobile-panel=""] .sound-clip{left:calc(var(--sound-row,0)*14px + 1px);width:12px}
-}
+   }
 @media(max-height:640px) and (orientation:portrait){
  body[data-layout=portrait] #soundTrack{height:calc(min(var(--sound-lanes,1),2)*19px);max-height:38px}
  body[data-layout=portrait] #soundTrack .sound-lane-content{height:calc(var(--sound-lanes,1)*19px)}

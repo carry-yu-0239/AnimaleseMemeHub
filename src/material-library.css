@@ -97,3 +97,112 @@ button.material-pin:is(.active,[aria-pressed=true]){background:var(--accent2);co
 @media(max-width:640px){
   .material-actions button:has(span)>svg,.material-card-actions button:has(span)>svg{display:none}
 }
+
+/* Phone editors are their own working surfaces. The canvas stays behind
+   them; no floating desktop windows or stacked inset card frames. */
+body:is([data-layout=portrait],[data-layout=landscape]) :is(#projectDialog,#materialDialog,#scriptDialog,#soundDialog,#cameraDialog)[open]{
+  position:fixed;inset:0;margin:0;width:100%;max-width:100%;height:var(--app-height,100dvh);min-height:0;max-height:var(--app-height,100dvh);border-radius:0;border:0;
+  background:var(--paper);overscroll-behavior:contain
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(.workspace-head,.material-head,.script-head,.studio-head){
+  min-height:54px;padding:calc(4px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 4px max(16px,env(safe-area-inset-left,0px));
+  margin:0;gap:12px
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(.workspace-head,.material-head,.script-head,.studio-head) h2{
+  font-size:19px;font-weight:700;line-height:25px;letter-spacing:.01em
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(.workspace-footer,.material-footer,#scriptDialog .script-footer,.studio-footer){
+  padding-inline:max(16px,env(safe-area-inset-left,0px));padding-bottom:max(9px,env(safe-area-inset-bottom,0px))
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(.workspace-scroll,.material-scroll,#scriptDialog .script-scroll,.studio-scroll){
+  padding-inline:max(16px,env(safe-area-inset-left,0px))
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(.workspace-project,.material-card,.sound-row){
+  border:0;border-bottom:1px solid var(--line);background:transparent;border-radius:0;padding:10px 0
+}
+body:is([data-layout=portrait],[data-layout=landscape]) .workspace-project:is(.active,.selected,[aria-current=true]){
+  border-bottom-color:var(--line);box-shadow:inset 3px 0 var(--accent);padding-left:10px;
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(#projectList,#materialList,#soundRows){gap:0}
+body:is([data-layout=portrait],[data-layout=landscape]) .workspace-list-head{position:static;padding-bottom:8px;margin-bottom:0}
+body:is([data-layout=portrait],[data-layout=landscape]) .workspace-preferences{margin-top:18px;padding-top:14px;gap:10px}
+body:is([data-layout=portrait],[data-layout=landscape]) .workspace-toolbar,
+body:is([data-layout=portrait],[data-layout=landscape]) .material-command-row{gap:6px}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-tools{padding-inline:16px}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-filters button{height:44px;min-height:44px}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-card .material-actions button{height:44px;min-height:44px}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-card .material-preview{border-radius:7px}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-card .material-actions{border-top:0;padding-top:0}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-card .material-title{font-size:14px}
+body:is([data-layout=portrait],[data-layout=landscape]) .material-card .material-meta{font-size:12px}
+body:is([data-layout=portrait],[data-layout=landscape]) .workspace-project-title{font-size:15px}
+body:is([data-layout=portrait],[data-layout=landscape]) .workspace-project-meta{font-size:12px}
+body:is([data-layout=portrait],[data-layout=landscape]) #scriptRows{gap:20px}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-scene{border:0;border-radius:0;background:transparent}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-scene-head{border:0;border-radius:8px;padding:6px;gap:6px;background:var(--quiet)}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-scene.selected .script-scene-head{box-shadow:inset 3px 0 var(--accent)}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-scene-head .script-scene-name{background:transparent;border-color:transparent}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-scene-add{padding:4px 0;border-top:1px solid var(--line)}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row{padding:10px 0;gap:6px;background:transparent}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row textarea{min-height:56px;height:56px;font-size:15px;line-height:1.45;resize:none}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row-hold label{display:grid;grid-template-columns:minmax(0,1fr) minmax(54px,.8fr);align-items:center;gap:6px;margin:0;line-height:1.2}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row-hold input{padding-inline:6px}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row-role{align-self:start}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row-hold{align-self:start}
+body:is([data-layout=portrait],[data-layout=landscape]) .script-row-actions button{width:44px;height:44px;min-height:44px}
+body[data-layout=portrait] .workspace-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-layout=portrait] .workspace-toolbar button{padding:0 6px;justify-content:center;gap:5px;min-width:0;font-size:12px}
+body[data-layout=portrait] .workspace-toolbar button svg{width:16px;height:16px}
+body[data-layout=portrait] .workspace-project{grid-template-columns:64px minmax(0,1fr);gap:6px 10px}
+body[data-layout=portrait] .workspace-cover{width:64px;height:48px}
+body[data-layout=portrait] .workspace-project-actions{grid-column:1/-1;border:0;padding:0;justify-content:flex-end}
+body[data-layout=portrait] .workspace-preferences{grid-template-columns:minmax(0,1fr)}
+body[data-layout=portrait] .script-row{grid-template-columns:minmax(0,1fr) minmax(122px,.8fr);align-items:start}
+body[data-layout=portrait] .script-row-text{grid-column:1/-1;grid-row:2}
+body[data-layout=portrait] .script-row-actions{grid-column:1/-1;grid-row:3;justify-content:flex-end}
+body[data-layout=portrait] .script-row-pause .script-row-text{display:none}
+body[data-layout=portrait] .script-row-pause .script-row-actions{grid-row:2}
+body[data-layout=portrait] #scriptDialog .script-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+body[data-layout=portrait] #scriptDialog #scriptSummary{font-size:12px;line-height:1.4}
+body[data-layout=portrait] #scriptDialog .script-footer-actions{gap:4px}
+body[data-layout=portrait] #scriptDialog .script-footer-actions button{padding-inline:10px}
+body[data-layout=landscape] .workspace-scroll{
+  display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:4px 18px;align-content:start
+}
+body[data-layout=landscape] .workspace-toolbar{grid-column:1;grid-row:1;margin-bottom:2px}
+body[data-layout=landscape] .workspace-toolbar button{font-size:12px;padding:0 8px}
+body[data-layout=landscape] .workspace-list-head{grid-column:1;grid-row:2}
+body[data-layout=landscape] #projectList{grid-column:1;grid-row:3;align-content:start}
+body[data-layout=landscape] #projectListStatus{grid-column:1;grid-row:4}
+body[data-layout=landscape] .workspace-preferences{grid-column:2;grid-row:1/span 4;align-self:start;border-top:0;border-left:1px solid var(--line);padding:0 0 0 16px;margin:0;grid-template-columns:minmax(0,1fr);gap:6px}
+body[data-layout=landscape] .workspace-project{grid-template-columns:52px minmax(0,1fr);gap:6px 8px}
+body[data-layout=landscape] .workspace-cover{width:52px;height:42px}
+body[data-layout=landscape] .workspace-project-actions{grid-column:1/-1;border:0;padding:0}
+body[data-layout=landscape] .script-row{grid-template-columns:minmax(105px,.8fr) minmax(138px,1.35fr) minmax(100px,.75fr) auto}
+body[data-layout=landscape] .script-row-role{grid-column:1;grid-row:1}
+body[data-layout=landscape] .script-row-text{grid-column:2;grid-row:1}
+body[data-layout=landscape] .script-row-hold{grid-column:3;grid-row:1}
+body[data-layout=landscape] .script-row-actions{grid-column:4;grid-row:1;display:grid;grid-template-columns:repeat(2,44px)}
+body[data-layout=landscape] .camera-scroll{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
+body[data-layout=landscape] .camera-endpoint{display:grid;grid-template-columns:minmax(0,1fr) auto}
+body[data-layout=landscape] .camera-endpoint canvas{height:88px;max-height:88px;object-fit:contain}
+@media(max-width:650px) and (orientation:landscape){
+  body[data-layout=landscape] .script-row{grid-template-columns:minmax(90px,.85fr) minmax(110px,1.5fr) minmax(90px,.8fr) 88px}
+  body[data-layout=landscape] .script-row-hold label{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+  body[data-layout=landscape] .workspace-toolbar button{font-size:11px;padding:0 6px;gap:4px}
+}
+@media(max-width:359px){
+  body[data-layout=portrait] .workspace-toolbar button{padding-inline:3px;font-size:11px;gap:3px}
+  body[data-layout=portrait] .workspace-toolbar button svg{width:14px;height:14px}
+  body[data-layout=portrait] .material-command-row button{padding-inline:8px}
+  body[data-layout=portrait] .material-command-row button svg{display:none}
+  body[data-layout=portrait] .material-card .material-actions button{padding-inline:7px}
+}
+body:is([data-layout=portrait],[data-layout=landscape]) :is(#projectDialog,#materialDialog,#scriptDialog,#soundDialog,#cameraDialog)[open]{
+  animation:phone-editor-enter .18s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes phone-editor-enter{from{clip-path:inset(8px 0 0)}to{clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){
+  body:is([data-layout=portrait],[data-layout=landscape]) :is(#projectDialog,#materialDialog,#scriptDialog,#soundDialog,#cameraDialog)[open]{animation:none}
+}
+body[data-layout=landscape] .script-row{align-items:start}
