@@ -1,0 +1,186 @@
+name: Build and release native apps
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'assets/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'build.mjs'
+      - 'package*.json'
+      - '.github/workflows/native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - id: version
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Install build dependencies
+        run: |
+          npm install -g pnpm@11.24.0
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Fetch pinned Animalese engine
+        run: |
+          git clone https://github.com/moeru-ai/animalese-js.git animalese-js
+          git -C animalese-js checkout 3ccf98d85309b5f4453c2bf8922155e97d409e2d
+          pnpm --dir animalese-js install --frozen-lockfile --ignore-scripts
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-frontend
+          path: dist
+          if-no-files-found: error
+
+  windows:
+    needs: frontend
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-frontend
+          path: dist
+      - run: npm run tauri -- icon assets/app-icon.png
+      - name: Native draft journal tests
+        run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --lib
+      - name: Collect native dependency licenses
+        run: python scripts/native-notices.py x86_64-pc-windows-msvc
+      - name: Build unsigned x64 installer
+        run: npm run tauri -- build --bundles nsis
+      - name: Collect Windows installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force publish | Out-Null
+          $files = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter "*.exe")
+          if ($files.Count -ne 1) { throw "Expected exactly one NSIS setup executable" }
+          Copy-Item $files[0].FullName "publish/AnimaleseMemeHub-${{ needs.frontend.outputs.version }}-windows-x64-setup.exe"
+          Copy-Item dist/NATIVE-LICENSES.txt publish/WINDOWS-NATIVE-LICENSES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: publish
+          if-no-files-found: error
+
+  android:
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install pinned Android NDK and SDK
+        run: |
+          sdkmanager "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android-arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-frontend
+          path: dist
+      - name: Initialize Android target
+        run: |
+          npm run tauri -- android init --ci --skip-targets-install
+          npm run tauri -- icon assets/app-icon.png
+      - name: Collect native dependency licenses
+        run: python scripts/native-notices.py aarch64-linux-android
+      - name: Build installable ARM64 test APK
+        run: npm run tauri -- android build --ci --debug --apk --target aarch64
+      - name: Verify and collect APK
+        run: |
+          mkdir -p publish
+          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "${apks[0]}"
+          unzip -l "${apks[0]}" | grep 'lib/arm64-v8a/'
+          cp "${apks[0]}" "publish/AnimaleseMemeHub-${{ needs.frontend.outputs.version }}-android-arm64-debug.apk"
+          cp dist/NATIVE-LICENSES.txt publish/ANDROID-NATIVE-LICENSES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-arm64
+          path: publish
+          if-no-files-found: error
+
+  release:
+    needs: [frontend, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+          path: publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: Android-arm64
+          path: publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-frontend
+          path: offline
+      - name: Package licenses and checksums
+        run: |
+          cp offline/LICENSE publish/LICENSE.txt
+          cp offline/LICENSES.txt publish/THIRD-PARTY-NOTICES.txt
+          (cd offline && zip -q -r "../publish/AnimaleseMemeHub-${{ needs.frontend.outputs.version }}-offline.zip" .)
+          (cd publish && sha256sum * > SHA256SUMS.txt)
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.frontend.outputs.version }}
+        shell: bash
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            existing="$(git ls-remote origin "refs/tags/$tag" | cut -f1)"
+            test "$existing" = "$GITHUB_SHA" || { echo 'Version already belongs to another commit; bump version before release.'; exit 1; }
+            gh release upload "$tag" publish/* --clobber
+          else
+            gh release create "$tag" publish/* --target "$GITHUB_SHA" --prerelease --title "AnimaleseMemeHub $tag" --notes-file RELEASE.md
+          fi

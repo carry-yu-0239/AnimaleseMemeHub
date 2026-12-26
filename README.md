@@ -32,6 +32,7 @@ AnimaleseMemeHub 专注于 Animalese Meme 的视频编辑与后期编排。声�
 ```bash
 git clone https://github.com/carry-yu-0239/AnimaleseMemeHub.git
 cd AnimaleseMemeHub
+npm ci
 git clone https://github.com/moeru-ai/animalese-js.git animalese-js
 cd animalese-js
 git checkout 3ccf98d85309b5f4453c2bf8922155e97d409e2d
@@ -47,3 +48,31 @@ node build.mjs
 本项目原创部分使用 **[MIT + No Capture License 1.1（MITNC-1.1）](LICENSE)**，属于源码可用许可（source-available）。第三方部分包括 animalese-js、上游公开音节库及 fix-webm-duration，仍按各自原许可证分发；构建产物内嵌并附带完整许可清单 `LICENSES.txt`。MITNC 不覆盖第三方原始代码及素材。
 
 许可原文来自 [the-shop/mitnc v1.1](https://github.com/the-shop/mitnc/tree/v1.1)。
+
+## 原生客户端 · v0.2.0
+
+基于 Tauri 2，Web、Windows、Android、macOS、iOS 共用编辑器源码。当前 GitHub Actions 发布 Windows x64 安装程序及 Android ARM64 测试 APK；macOS 和 iOS 的构建入口保留，暂未发布或验收。
+
+本地草稿保存在应用私有数据目录，包含照片、所有气泡、台词、音色、动画和画幅。编辑时自动写入，最新完整快照原子替换，同时保存上一版可恢复副本。后台切换时立即尝试保存，桌面退出前等待写入完成。项目 JSON 可用于跨设备迁移；卸载或清除应用数据前建议导出备份。
+
+原生客户端通过系统保存对话框导出图片、音轨、项目和视频。视频渲染继续使用共享 Canvas 与 Web Audio / MediaRecorder 管线，以实际 WebView 支持的编码格式为准。Android 试用 APK 使用系统要求的调试签名；Windows 安装包不使用正式证书。调试密钥可能随构建改变，升级前请备份项目。
+
+### 构建客户端
+
+完成前文 Web 构建，再执行对应平台的命令（Rust 和平台工具链见 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)）。
+
+```sh
+# Windows (Windows 主机)
+npm run tauri -- build --bundles nsis
+
+# Android (已安装 JDK、Android SDK/NDK)
+npm run tauri -- android init
+npm run tauri -- android build --debug --apk --target aarch64
+
+# macOS / iOS (macOS 主机，尚未验收)
+npm run tauri -- build --bundles dmg
+npm run tauri -- ios init
+npm run tauri -- ios build
+```
+
+草稿队列的并发与失败恢复测试：`npm test`；本地快照损坏恢复测试：`cargo test --manifest-path src-tauri/Cargo.toml --lib`。

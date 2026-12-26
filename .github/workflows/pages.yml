@@ -21,6 +21,8 @@ jobs:
       - name: Install build dependencies
         run: |
           npm install -g pnpm@11.24.0
+          npm ci
+          npm test
           sudo apt-get update
           sudo apt-get install -y ffmpeg
       - name: Fetch pinned Animalese engine

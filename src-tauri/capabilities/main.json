@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Local editor, user-selected save paths and known external project links",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-destroy",
+    "dialog:allow-save",
+    "dialog:allow-message",
+    "dialog:allow-ask",
+    "fs:allow-write-file",
+    "fs:allow-open",
+    "fs:allow-write",
+    {"identifier": "opener:allow-open-url", "allow": [
+      {"url": "https://woai.chocho.cc/*"},
+      {"url": "https://github.com/moeru-ai/animalese-js*"},
+      {"url": "https://github.com/carry-yu-0239/AnimaleseMemeHub*"}
+    ]}
+  ]
+}

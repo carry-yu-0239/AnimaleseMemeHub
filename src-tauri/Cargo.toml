@@ -1,0 +1,21 @@
+[package]
+name = "animalese-meme-hub"
+version = "0.2.0"
+description = "Animalese Meme video editor"
+edition = "2021"
+license = "LicenseRef-MITNC-1.1"
+
+[lib]
+name = "animalese_meme_hub_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+serde_json = "1"
+tempfile = "3"
