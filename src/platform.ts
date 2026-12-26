@@ -14,6 +14,18 @@ export async function nativeReadDraft() {
 export async function nativeWriteDraft(data: string) {
   await invoke('save_draft', {snapshot: data});
 }
+export async function nativeWorkspaceLoad() {
+  return await invoke<string | null>('workspace_load');
+}
+export async function nativeWorkspaceSave(manifest: string) {
+  await invoke('workspace_save', {manifest});
+}
+export async function nativeWorkspaceGetBlob(key: string) {
+  return await invoke<string | null>('workspace_get_blob', {key});
+}
+export async function nativeWorkspacePutBlob(key: string, data: string) {
+  await invoke('workspace_put_blob', {key, data});
+}
 export async function nativeExport(blob: Blob, filename: string, extension: string) {
   const chosen = await save({title: '保存作品', defaultPath: filename, filters: [{name: extension.toUpperCase(), extensions: [extension]}]});
   if (!chosen) return false;

@@ -1,8 +1,11 @@
 // @ts-nocheck
 import {createBanks, createVoice, planSpeech, generateSpeech, voicePresets} from '@animalese-engine'
 import fixWebmDuration from './vendor/fix-webm-duration.js'
-import {native,nativeReadDraft,nativeWriteDraft,nativeExport,bindNativeLifecycle} from './platform'
+import {native,nativeReadDraft,nativeExport,bindNativeLifecycle,nativeWorkspaceLoad,nativeWorkspaceSave,nativeWorkspaceGetBlob,nativeWorkspacePutBlob} from './platform'
 import {createDraftWriter} from './draft-writer.mjs'
+import {createWorkspaceStore,hashData} from './workspace-store.mjs'
+import {createWorkspace,externalizeProject,hydrateProject,upsertWorkspaceProject,openWorkspaceProject,duplicateWorkspaceProject,trashWorkspaceProject,restoreWorkspaceProject,purgeWorkspaceProject,listWorkspaceProjects} from './workspace-model.mjs'
+import {installWorkspaceController} from './workspace-controller'
 import {enhanceSelects,syncSelect} from './select-menu'
 import {installTheme} from './theme'
 import {installColorPicker,syncColor} from './color-control'
@@ -68,15 +71,31 @@ function updateRangeTrack(el){let n=(+el.value-(+el.min||0))/((+el.max||100)-(+e
 function setVal(id,v){const el=$(id);el.value=v;if(el.tagName==='SELECT')syncSelect(el);if(el.type==='color')syncColor(el);if(el.type==='range')updateRangeTrack(el)}
 function layoutSize(){return canvasDimensions(state.ratio,state.sourceWidth||photoImg?.width||1200,state.sourceHeight||photoImg?.height||900)}
 function updateCanvasSize(){let [w,h]=layoutSize();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h} $('dimensions').textContent=w+' × '+h}
-let loadingDraft=true,draftReadFailed=false;
+let loadingDraft=true,draftReadFailed=false,projectBusy=false,workspace=createWorkspace();
+const workspaceStore=createWorkspaceStore({native,nativeLoad:nativeWorkspaceLoad,nativeSave:nativeWorkspaceSave,nativeGetBlob:nativeWorkspaceGetBlob,nativePutBlob:nativeWorkspacePutBlob});
+let workspaceHashCache=new Map(),coverCache=new Map(),activeWorkspaceContext=0;
+function clearProjectCache(){workspaceHashCache=new Map();coverCache=new Map()}
+function cachedHash(data){let promise=workspaceHashCache.get(data);if(!promise){promise=hashData(data);workspaceHashCache.set(data,promise);if(workspaceHashCache.size>100)workspaceHashCache.delete(workspaceHashCache.keys().next().value)}return promise}
+async function makeProjectCover(p){const first=p.scenes[0],asset=first&&p.assets[first.assetId];if(!asset)return demoThumbnail();if(coverCache.has(asset.data))return coverCache.get(asset.data);let url=null;try{const im=await loadImg(asset.data),c=document.createElement('canvas');c.width=160;c.height=112;const r=photoRect(c.width,c.height,im.width,im.height,{fit:'cover',zoom:100,x:50,y:50});c.getContext('2d').drawImage(im,r.x,r.y,r.width,r.height);url=c.toDataURL('image/jpeg',.7)}catch{}if(coverCache.size>=4)coverCache.delete(coverCache.keys().next().value);coverCache.set(asset.data,url);return url}
 function saveLabel(text){for(const id of ['saved','draftStatus']){const el=$(id);el.textContent=text;el.dataset.status=text.includes('失败')||text.includes('未保存')?'error':text.includes('保存中')?'saving':text.includes('保存')||text.includes('恢复')?'saved':'idle'}}
-function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('chostudio-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('projects');r.onsuccess=()=>ok(r.result);r.onerror=no})}
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open('chostudio-v1',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('projects'))r.result.createObjectStore('projects');if(!r.result.objectStoreNames.contains('workspaces'))r.result.createObjectStore('workspaces');if(!r.result.objectStoreNames.contains('media'))r.result.createObjectStore('media')};r.onsuccess=()=>ok(r.result);r.onerror=no})}
 async function browserReadDraft(){const db=await openDB();try{return await new Promise((ok,no)=>{const r=db.transaction('projects').objectStore('projects').get('current');r.onsuccess=()=>ok(r.result);r.onerror=no})}finally{db.close()}}
-async function browserWriteDraft(data){const db=await openDB();try{let tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(JSON.parse(data),'current');await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error||Error('保存中断'))})}finally{db.close()}}
-const draftWriter=createDraftWriter({snapshot:()=>JSON.stringify(state),write:native?nativeWriteDraft:browserWriteDraft,interval:native?100:350,status:(kind,error)=>{saveLabel(kind==='saving'?'保存中…':kind==='saved'?'已保存到此设备':'草稿未保存，可导出项目');if(kind==='error')console.error('Draft save failed',error)}});
-function scheduleSave(){if(!loadingDraft&&!draftReadFailed)draftWriter.mark()}
-async function flushDraft(){if(loadingDraft)return false;if(draftReadFailed)return false;return draftWriter.flush()}
-async function loadDraft(){try{const v=await (native?nativeReadDraft():browserReadDraft());if(v)await replaceState(v);saveLabel(v?'已恢复本地草稿':'本地草稿')}catch(error){draftReadFailed=true;saveLabel('旧草稿读取失败，暂未覆盖');notify('草稿读取失败，旧数据已保留');console.error('Draft recovery failed',error)}finally{loadingDraft=false;document.querySelector('main').inert=false;document.querySelector('header').inert=false;document.querySelector('.mobile-dock').inert=false}}
+function activeWorkspaceRecord(){return workspace.projects.find(p=>p.id===workspace.activeId&&!p.deletedAt)}
+async function persistWorkspaceSnapshot({id,project,context}){if(!id||context!==activeWorkspaceContext)throw Error('项目已切换');const record=workspace.projects.find(p=>p.id===id&&!p.deletedAt);if(!record)throw Error('找不到当前项目');
+ const external=await externalizeProject(project,cachedHash),cover=await makeProjectCover(project);
+ const next=upsertWorkspaceProject(workspace,id,external.project,{title:String(project.title||'').trim()||'未命名故事',createdAt:record.createdAt,updatedAt:Date.now(),cover},uid);
+ await workspaceStore.save(next,external.blobs);workspace=next;workspaceController?.refresh();
+}
+const draftWriter=createDraftWriter({snapshot:()=>({id:workspace.activeId,project:snapshotProject(),context:activeWorkspaceContext}),write:persistWorkspaceSnapshot,interval:native?100:350,status:(kind,error)=>{saveLabel(kind==='saving'?'保存中…':kind==='saved'?'已保存到此设备':'草稿未保存，可导出项目');if(kind==='error')console.error('Draft save failed',error)}});
+function scheduleSave(){if(!loadingDraft&&!draftReadFailed&&!projectBusy&&workspace.activeId)draftWriter.mark()}
+async function flushDraft(){if(loadingDraft||draftReadFailed)return false;return draftWriter.flush()}
+async function createWorkspaceRecord(p,base=workspace){const external=await externalizeProject(p,cachedHash),cover=await makeProjectCover(p),now=Date.now(),ids=new Set(base.projects.map(r=>r.id));let next=upsertWorkspaceProject(base,null,external.project,{title:String(p.title||'').trim()||'未命名故事',createdAt:now,updatedAt:now,cover},uid);const id=next.projects.find(r=>!ids.has(r.id))?.id;if(!id)throw Error('项目创建失败');next=openWorkspaceProject(next,id);return {next,blobs:external.blobs}}
+async function loadDraft(){try{
+ let stored=await workspaceStore.load();
+ if(stored&&stored.activeId){workspace=stored;const current=activeWorkspaceRecord();if(!current)throw Error('工作区缺少当前项目');const raw=await hydrateProject(current.project,k=>workspaceStore.getBlob(k),cachedHash);await replaceState(raw);saveLabel('已恢复本地草稿')}
+ else{const v=await (native?nativeReadDraft():browserReadDraft());if(v)await replaceState(v);const base=stored||createWorkspace(),created=await createWorkspaceRecord(state,base);await workspaceStore.save(created.next,created.blobs);workspace=created.next;saveLabel(v?'已恢复本地草稿':'本地草稿')}
+ }catch(error){draftReadFailed=true;saveLabel('工作区读取失败，旧数据已保留');notify('工作区读取失败，请先重试或导出当前项目');console.error('Draft recovery failed',error)}
+ finally{loadingDraft=false;document.querySelector('main').inert=false;document.querySelector('header').inert=false;document.querySelector('.mobile-dock').inert=false;workspaceController?.refresh()}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){closeInline(true);if(drag?.committed)scheduleSave();void flushDraft()}});
 window.addEventListener('pagehide',()=>{closeInline(true);void flushDraft()});
 window.addEventListener('blur',()=>{closeInline(true);void flushDraft()});
@@ -107,12 +126,12 @@ async function loadActivePhoto(p=state){
  try{const im=await readAssetImage(p,sc.id);if(token===sceneLoadEpoch&&state===p&&p.activeSceneId===sc.id){photoImg=im;syncSourceShape(p,im);updateCanvasSize();render();scheduleSave()}}
  catch{if(token===sceneLoadEpoch&&state===p)notify('无法读取当前场景照片')}
 }
-async function replaceState(raw){stopPlayback();const token=++photoImportEpoch,p=normalize(raw);
- const a=activeAsset(p),im=a?await readAssetImage(p,p.activeSceneId):null;
- if(token!==photoImportEpoch)return;
- state=p;++sceneLoadEpoch;clearSceneMedia();soundEngine.clear();sceneThumbs.clear();sceneStripSignature='';digicamCache.clear();activeAssetKey=activeScene(p).assetId||'';activeAssetData=a?.data??null;photoImg=im;syncSourceShape(p,im);
- selected=state.bubbles[0].id;page=0;time=0;refresh(true);if(state.scenes.length>1)void prepareSceneMedia(1440).catch(()=>{});
+async function prepareProject(raw){const p=normalize(raw),a=activeAsset(p),im=a?await readAssetImage(p,p.activeSceneId):null;syncSourceShape(p,im);return {p,im}}
+function installPreparedProject({p,im},{resetHistory=false}={}){state=p;++sceneLoadEpoch;clearSceneMedia();soundEngine.clear();sceneThumbs.clear();sceneStripSignature='';digicamCache.clear();activeAssetKey=activeScene(p).assetId||'';activeAssetData=activeAsset(p)?.data??null;photoImg=im;
+ if(resetHistory){undoStack=[];redoStack=[];clearProjectCache();activeWorkspaceContext++}
+ selected=state.bubbles[0].id;page=0;time=0;refresh(true);if(state.scenes.length>1)void prepareSceneMedia(1440).catch(()=>{})
 }
+async function replaceState(raw){stopPlayback();const token=++photoImportEpoch,prepared=await prepareProject(raw);if(token!==photoImportEpoch)return;installPreparedProject(prepared)}
 function restoreSnapshot(raw){stopPlayback();++photoImportEpoch;state=normalize(raw);++sceneLoadEpoch;clearSceneMedia();soundEngine.clear();sceneThumbs.clear();sceneStripSignature='';digicamCache.clear();photoImg=null;
  selected=state.bubbles.some(b=>b.id===selected)?selected:state.bubbles[0].id;page=clamp(page,0,getB().pages.length-1);refresh(true);void loadActivePhoto();
 }
@@ -558,6 +577,22 @@ $('openExport').onclick=()=>{$('videoFormat').textContent=videoMime()?.includes(
 $('exportDialog').addEventListener('cancel',e=>{if(recording){e.preventDefault();cancelRecord=true}});$('exportDialog').addEventListener('close',()=>{if(recording)cancelRecord=true});$('cancelExport').onclick=()=>{cancelRecord=true;$('progressText').textContent='正在取消…'};
 $('exportPng').onclick=exportPng;$('exportVideo').onclick=exportVideo;$('exportAudio').onclick=exportAudio;$('exportProject').onclick=()=>download(projectBlob(),'json');
 $('aboutBrand').onclick=$('aboutCredit').onclick=()=>$('aboutDialog').showModal();
-$('projectMenu').onclick=()=>$('projectDialog').showModal();$('newProject').onclick=async()=>{commit();let p=demoProject();p.title='未命名故事';p.bubbles=[newBubble()];if(draftReadFailed&&!confirm('旧草稿读取失败。继续新建会替换本地草稿，是否继续？'))return;await replaceState(p);draftReadFailed=false;scheduleSave();$('projectDialog').close()};$('backupProject').onclick=()=>download(projectBlob(),'json');$('importProject').onclick=()=>$('projectFile').click();$('projectFile').onchange=async e=>{try{let data=JSON.parse(await e.target.files[0].text());if(draftReadFailed&&!confirm('旧草稿读取失败。继续打开会替换本地草稿，是否继续？'))return;commit();await replaceState(data);draftReadFailed=false;scheduleSave();$('projectDialog').close();notify('项目已打开')}catch{notify('项目文件无效')}e.target.value=''};
+async function workspaceOperation(fn){if(projectBusy||recording||loadingDraft)throw Error('正在处理项目');if(draftReadFailed)throw Error('工作区读取失败，旧数据尚未覆盖');closeInline(true);projectBusy=true;const surfaces=[document.querySelector('main'),document.querySelector('header'),document.querySelector('.mobile-dock')],controls=['mobileTitle','newProject','importProject','backupProject'].map($);surfaces.forEach(e=>e.inert=true);controls.forEach(e=>e.disabled=true);try{
+ stopPlayback(false);stopSoundAudition();cancelScriptAudition();++photoImportEpoch;if(!await flushDraft())throw Error('当前草稿尚未保存，请重试或先备份');return await fn();
+ }finally{projectBusy=false;surfaces.forEach(e=>e.inert=false);controls.forEach(e=>e.disabled=false);workspaceController?.refresh()}}
+async function installWorkspaceSelection(next,blobs=new Map(),prepared=null){const rec=next.projects.find(p=>p.id===next.activeId&&!p.deletedAt);if(!rec)throw Error('找不到要打开的项目');if(!prepared){const raw=await hydrateProject(rec.project,k=>workspaceStore.getBlob(k),cachedHash);prepared=await prepareProject(raw)}
+ await workspaceStore.save(next,blobs);workspace=next;installPreparedProject(prepared,{resetHistory:true});saveLabel('已恢复本地草稿');workspaceController?.refresh()
+}
+async function openWorkspace(id){if(projectBusy||draftReadFailed)throw Error('工作区暂不可操作');if(id===workspace.activeId){$('projectDialog').close();return}return workspaceOperation(async()=>{await installWorkspaceSelection(openWorkspaceProject(workspace,id));$('projectDialog').close()})}
+async function newWorkspaceProject(raw){return workspaceOperation(async()=>{const prepared=await prepareProject(raw),created=await createWorkspaceRecord(prepared.p);await installWorkspaceSelection(created.next,created.blobs,prepared);$('projectDialog').close();notify('已创建新项目')})}
+async function duplicateWorkspace(id){return workspaceOperation(async()=>{const next=duplicateWorkspaceProject(workspace,id,uid,Date.now());await installWorkspaceSelection(next);notify('已复制项目')})}
+async function trashWorkspace(id){return workspaceOperation(async()=>{let next=workspace;let prepared=null;if(id===workspace.activeId){const alternate=listWorkspaceProjects(workspace).find(p=>p.id!==id&&!p.deletedAt);if(!alternate)throw Error('至少保留一个项目');next=openWorkspaceProject(workspace,alternate.id);prepared=await prepareProject(await hydrateProject(alternate.project,k=>workspaceStore.getBlob(k),cachedHash))}next=trashWorkspaceProject(next,id,Date.now());if(prepared)await installWorkspaceSelection(next,new Map(),prepared);else{await workspaceStore.save(next,new Map());workspace=next}notify('已移至最近删除')})}
+async function restoreWorkspace(id){return workspaceOperation(async()=>{const next=restoreWorkspaceProject(workspace,id,Date.now());await workspaceStore.save(next,new Map());workspace=next;notify('项目已恢复')})}
+async function purgeWorkspace(id){return workspaceOperation(async()=>{const next=purgeWorkspaceProject(workspace,id);await workspaceStore.save(next,new Map());workspace=next;notify('项目已永久删除')})}
+const workspaceController=installWorkspaceController({getWorkspace:()=>workspace,openProject:openWorkspace,duplicateProject:duplicateWorkspace,trashProject:trashWorkspace,restoreProject:restoreWorkspace,purgeProject:purgeWorkspace,canAct:()=>!projectBusy&&!recording&&!loadingDraft&&!draftReadFailed});
+$('projectMenu').onclick=()=>{workspaceController.showActive();$('projectDialog').showModal();workspaceController.refresh()};
+$('newProject').onclick=async()=>{try{let p=demoProject();p.title='未命名故事';p.bubbles=[newBubble()];await newWorkspaceProject(p)}catch(e){notify(e.message)}};
+$('backupProject').onclick=()=>download(projectBlob(),'json');$('importProject').onclick=()=>$('projectFile').click();
+$('projectFile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>64*1024*1024)throw Error('项目备份超过 64 MiB');const data=JSON.parse(await file.text());await newWorkspaceProject(data);notify('项目已导入')}catch(err){notify('项目导入失败：'+err.message)}};
 document.addEventListener('keydown',e=>{if(recording||['INPUT','TEXTAREA','SELECT','BUTTON'].includes(document.activeElement?.tagName)||document.querySelector('dialog[open]'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(e.code==='Space'){e.preventDefault();startPlay()}else if(e.key==='Delete'){remove()}});
 enhanceSelects();installColorPicker();installTheme();for(const slider of $$('input[type=range]')){updateRangeTrack(slider);slider.addEventListener('input',()=>updateRangeTrack(slider))}refresh();document.querySelector('main').inert=true;document.querySelector('header').inert=true;document.querySelector('.mobile-dock').inert=true;void loadDraft();void bindNativeLifecycle(flushDraft,notify);

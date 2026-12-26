@@ -34,9 +34,10 @@ dependencies = [
 
 [[package]]
 name = "animalese-meme-hub"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

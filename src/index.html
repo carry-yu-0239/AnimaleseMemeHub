@@ -70,5 +70,36 @@
   <div class="studio-footer camera-footer"><button type="button" class="soft" id="cameraPreview"><svg aria-hidden="true"><use href="#i-play"/></svg>预览</button><div class="camera-footer-actions"><button type="button" class="ghost" id="cameraCancel">取消</button><button type="button" class="primary" id="cameraApply">应用运镜</button></div></div>
 </dialog>
 <dialog id="exportDialog"><form method="dialog" class="dialog-head"><h2>导出作品</h2><button aria-label="关闭" class="icon-btn"><svg><use href="#i-close"/></svg></button></form><p class="hint">照片、气泡与声音都在本地处理。</p><div class="export-grid"><button id="exportPng"><svg><use href="#i-image"/></svg><strong>静态图片</strong><small>PNG · 当前画布</small></button><button id="exportVideo"><svg><use href="#i-film"/></svg><strong>动态视频</strong><small id="videoFormat">带声音 · MP4 / WebM</small></button><button id="exportAudio"><svg><use href="#i-volume"/></svg><strong>独立音轨</strong><small>WAV · 对话与音效</small></button><button id="exportProject"><svg><use href="#i-folder"/></svg><strong>项目备份</strong><small>JSON · 可继续编辑</small></button></div><div class="export-setting"><label for="quality">视频分辨率</label><select id="quality"><option value="720">720p</option><option value="1080">1080p</option><option value="480">480p</option></select></div><div id="exportProgress" hidden><progress id="progress" max="1" value="0"></progress><span id="progressText"></span><button type="button" id="cancelExport" class="soft">取消导出</button></div></dialog>
-<dialog id="projectDialog"><form method="dialog" class="dialog-head"><h2>我的项目</h2><button aria-label="关闭" class="icon-btn"><svg><use href="#i-close"/></svg></button></form><p class="hint">自动保存在此设备。也可以备份文件，在其他设备继续编辑。</p><p id="draftStatus" class="save-badge" role="status">读取本地草稿…</p><label class="field-label">界面外观</label><div class="theme-choice" role="group" aria-label="界面外观"><button type="button" data-theme-choice="light">浅色</button><button type="button" data-theme-choice="dark">深色</button><button type="button" data-theme-choice="system">跟随系统</button></div><label class="field-label" for="mobileTitle">作品名称</label><input class="input" id="mobileTitle" maxlength="40"><div class="project-actions"><button id="newProject" class="soft full">新建空白项目</button><button id="importProject" class="soft full">打开项目文件</button><button id="backupProject" class="primary full">下载项目备份</button></div><input type="file" id="projectFile" accept=".json,.cho" hidden></dialog>
+<dialog id="projectDialog" aria-labelledby="workspaceTitle">
+  <form method="dialog" class="dialog-head workspace-head"><h2 id="workspaceTitle">我的项目</h2><button aria-label="关闭项目管理" class="icon-btn"><svg aria-hidden="true"><use href="#i-close"/></svg></button></form>
+  <div class="workspace-scroll">
+    <div class="workspace-toolbar">
+      <button type="button" id="newProject" class="primary"><svg aria-hidden="true"><use href="#i-add"/></svg><span>新建项目</span></button>
+      <button type="button" id="importProject" class="soft"><svg aria-hidden="true"><use href="#i-folder"/></svg><span>导入文件</span></button>
+      <button type="button" id="backupProject" class="soft"><svg aria-hidden="true"><use href="#i-save"/></svg><span>备份当前</span></button>
+      <input type="file" id="projectFile" accept=".json,.cho" hidden>
+    </div>
+    <div class="workspace-list-head">
+      <nav class="workspace-tabs" aria-label="项目分类">
+        <button type="button" id="projectsActive" class="active" aria-pressed="true">项目</button>
+        <button type="button" id="projectsTrash" aria-pressed="false">回收站</button>
+      </nav>
+      <small id="projectListCount" aria-live="polite"></small>
+    </div>
+    <div id="projectList" aria-label="本地项目列表"></div>
+    <p id="projectListStatus" role="status" aria-live="polite"></p>
+    <section class="workspace-preferences" aria-label="当前项目及界面偏好">
+      <label class="field-label" for="mobileTitle">当前作品名称</label><input class="input" id="mobileTitle" maxlength="40">
+      <label class="field-label">界面外观</label><div class="theme-choice" role="group" aria-label="界面外观"><button type="button" data-theme-choice="light">浅色</button><button type="button" data-theme-choice="dark">深色</button><button type="button" data-theme-choice="system">跟随系统</button></div>
+    </section>
+  </div>
+  <div class="workspace-footer"><p id="draftStatus" class="save-badge" role="status">读取本地草稿…</p></div>
+  <dialog id="purgeDialog" aria-labelledby="purgeTitle">
+    <h2 id="purgeTitle">永久删除此项目？</h2><p id="purgeName"></p>
+    <form method="dialog" class="workspace-purge-actions">
+      <button class="soft" id="purgeCancel" value="cancel">取消</button>
+      <button class="primary" id="purgeConfirm" value="confirm">永久删除</button>
+    </form>
+  </dialog>
+</dialog>
 <dialog id="aboutDialog" aria-labelledby="aboutTitle"><form method="dialog" class="dialog-head"><h2 id="aboutTitle">关于与致谢</h2><button aria-label="关闭" class="icon-btn"><svg><use href="#i-close"/></svg></button></form><div class="about-brand">AnimaleseMemeHub<span>.</span></div><p>专注于 Animalese Meme 视频编辑，包括气泡、字幕、动效与时间轴剪辑。</p><div class="credit-card"><strong>特别感谢</strong><p>小红书博主 <b>@olcchi</b> 及其作品 <a href="https://woai.chocho.cc/" target="_blank" rel="noopener noreferrer">ChoCho</a> 带来的创作灵感。建议在本站进行视频剪辑；如需生成原始 Meme，欢迎移步 ChoCho。</p><a class="soft credit-cta" href="https://woai.chocho.cc/" target="_blank" rel="noopener noreferrer">前往 ChoCho ↗</a></div><p>本地声音合成是基于 MIT 许可的 <a href="https://github.com/moeru-ai/animalese-js" target="_blank" rel="noopener noreferrer">animalese-js</a> 实现的辅助功能。本站为独立项目，非 ChoCho 官方产品。请使用你有权使用的素材。</p><p class="hint">自有代码采用 MITNC-1.1 源码可用许可，第三方组件保留原许可。<a href="https://github.com/carry-yu-0239/AnimaleseMemeHub" target="_blank" rel="noopener noreferrer">项目源码与许可 ↗</a></p></dialog><script>/*BANKS*/</script><script>/*APP*/</script></body></html>
