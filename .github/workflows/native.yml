@@ -153,6 +153,9 @@ jobs:
           mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "${apks[0]}"
+          size="$(stat -c %s "${apks[0]}")"
+          echo "APK bytes: $size"
+          test "$size" -lt 100000000 || { echo "APK exceeds the 100 MB budget"; exit 1; }
           unzip -l "${apks[0]}" | grep 'lib/arm64-v8a/'
           cp "${apks[0]}" "publish/AnimaleseMemeHub-${{ needs.frontend.outputs.version }}-android-arm64-debug.apk"
           cp dist/NATIVE-LICENSES.txt publish/ANDROID-NATIVE-LICENSES.txt

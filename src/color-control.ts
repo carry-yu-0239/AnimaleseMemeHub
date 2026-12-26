@@ -20,7 +20,7 @@ export function installColorPicker() {
   const apply=document.createElement('button');apply.type='button';apply.className='primary';apply.textContent='应用';row.append(hex,apply);panel.append(row);
   control={input,button,swatch,label,panel,hex};
   function close(restore=false){if(panel.hidden)return;if(typeof panel.hidePopover==='function'&&panel.matches(':popover-open'))panel.hidePopover();panel.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus({preventScroll:true});}
-  function position(){const b=button.getBoundingClientRect(),w=Math.min(230,innerWidth-20),h=panel.offsetHeight;panel.style.width=w+'px';panel.style.left=Math.max(10,Math.min(innerWidth-w-10,b.right-w))+'px';panel.style.top=(b.bottom+h+8<innerHeight?b.bottom+5:Math.max(10,b.top-h-5))+'px';}
+  function position(){const b=button.getBoundingClientRect(),vv=window.visualViewport,left=vv?.offsetLeft??0,top=vv?.offsetTop??0,vw=vv?.width??innerWidth,vh=vv?.height??innerHeight,w=Math.min(230,vw-20);panel.style.width=w+'px';panel.style.maxHeight=Math.max(72,vh-20)+'px';const h=panel.offsetHeight;panel.style.left=Math.max(left+10,Math.min(left+vw-w-10,b.right-w))+'px';const pref=b.bottom+h+8<top+vh?b.bottom+5:b.top-h-5;panel.style.top=Math.max(top+10,Math.min(top+vh-h-10,pref))+'px';}
   function choose(v:string){input.value=v;syncColor(input);input.dispatchEvent(new Event('change',{bubbles:true}));close(true);}
   for(const c of colors){const b=document.createElement('button');b.type='button';b.dataset.color=c;b.setAttribute('aria-label',c.toUpperCase());b.style.backgroundColor=c;b.onclick=()=>choose(c);grid.append(b);}
   apply.onclick=()=>{const v=hex.value.startsWith('#')?hex.value:'#'+hex.value;if(/^#[0-9a-f]{6}$/i.test(v))choose(v.toLowerCase());else{hex.setCustomValidity('请输入六位十六进制颜色');hex.reportValidity();}};
@@ -28,7 +28,7 @@ export function installColorPicker() {
   button.onclick=()=>{if(!panel.hidden){close(true);return;}panel.hidden=false;if(typeof panel.showPopover==='function'){panel.setAttribute('popover','manual');panel.showPopover();}button.setAttribute('aria-expanded','true');syncColor(input);position();};
   document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target as Node)&&!button.contains(e.target as Node))close();},true);
   document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){e.stopPropagation();e.preventDefault();close(true);}},true);
-  window.addEventListener('resize',()=>{if(!panel.hidden)position()});
+  window.addEventListener('resize',()=>{if(!panel.hidden)position()});window.visualViewport?.addEventListener('resize',()=>{if(!panel.hidden)position()});window.visualViewport?.addEventListener('scroll',()=>{if(!panel.hidden)position()});
   document.addEventListener('scroll',()=>{if(!panel.hidden)position()},true);
   document.querySelector('label[for="color"]')?.addEventListener('click',e=>{e.preventDefault();button.focus()});
   input.addEventListener('change',()=>syncColor(input));syncColor(input);
