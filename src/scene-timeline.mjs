@@ -10,7 +10,7 @@ export function composeSceneTimeline(scenes, entriesForScene, minimumLength=.5){
    const duration=Math.max(0,Number(entry.duration)||0);
    const dialogue={...entry,sceneId:scene.id,start:cursor,duration};
    timeline.push(dialogue);
-   items.push({...dialogue,id:dialogue.clipId,kind:'dialogue'});
+   items.push({...dialogue,id:dialogue.clipId,kind:entry.kind==='pause'?'pause':'dialogue'});
    cursor+=duration;
   }
   const target=Math.max(minimumLength,Number(scene.minDuration)||0);

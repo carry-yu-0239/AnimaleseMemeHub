@@ -1,0 +1,168 @@
+/* The script book is a separate, staged editor. Existing scene and clip
+   geometry stays untouched; the document area scrolls beneath fixed actions. */
+#scriptOpen {font-weight:600}
+body[data-layout=portrait] #scriptOpen,
+body[data-layout=landscape] #scriptOpen {display:none}
+body[data-layout=portrait] .mobile-dock {grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+body[data-layout=landscape] .mobile-dock {grid-template-rows:repeat(6,minmax(44px,1fr));gap:2px}
+body[data-layout=portrait] #scriptOpenMobile,
+body[data-layout=landscape] #scriptOpenMobile{min-height:44px}
+@media(max-height:360px) and (orientation:landscape){
+  body[data-layout=landscape] .mobile-dock{padding-block:0;gap:0}
+}
+#scriptDialog{
+  width:min(760px,calc(100vw - 24px));
+  max-width:min(760px,calc(100vw - 24px));
+  height:min(760px,calc(var(--app-height,100dvh) - 24px));
+  max-height:calc(var(--app-height,100dvh) - 24px);
+  padding:0;
+  overflow:hidden;
+  border-radius:17px;
+}
+#scriptDialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#scriptDialog .script-head{
+  padding:12px 18px 8px;
+  margin:0;
+  flex:0 0 auto;
+  border-bottom:1px solid var(--line);
+  background:var(--paper);
+}
+#scriptDialog .script-head h2{font-size:20px;font-weight:650}
+#scriptDialog button{touch-action:manipulation}
+#scriptDialog .script-scroll{
+  flex:1 1 auto;
+  min-height:0;
+  min-width:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--scroll) transparent;
+  padding:14px 18px;
+}
+.script-command-row{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.script-bulk{width:min(100%,460px);flex:1 1 auto;min-width:0;max-width:100%}
+.script-bulk summary{
+  display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  min-height:40px;list-style:none;cursor:pointer;padding-inline:5px;font-size:13px;color:var(--accent);font-weight:600
+}
+.script-bulk summary::-webkit-details-marker{display:none}
+.script-bulk summary:after{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 4px 4px}
+.script-bulk[open] summary:after{transform:rotate(225deg);margin-bottom:0}
+.script-bulk summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.script-bulk-body{display:grid;gap:6px;padding:8px 10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.script-bulk-body label{margin:0}
+.script-bulk-body textarea{min-height:88px;line-height:1.6}
+.script-bulk-body button{justify-self:end}
+#scriptRows{display:grid;gap:14px;min-width:0}
+.script-scene{min-width:0;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--surface)}
+.script-scene-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;
+  background:var(--quiet);border-bottom:1px solid var(--line);padding:9px 10px
+}
+.script-scene-head input{flex:1 1 160px;min-width:0;max-width:100%;font-weight:600}
+.script-scene-head h3,.script-scene-head strong{font-weight:650}
+.script-scene-head button{flex:0 0 auto}
+.script-scene-head button:not(.icon-btn){min-height:36px;height:auto;padding:6px 8px;font-size:12px}
+.script-scene-head .icon-btn{min-height:36px;height:36px;width:36px}
+.script-row{
+  display:grid;grid-template-columns:minmax(88px,.85fr) minmax(140px,1.5fr) minmax(62px,.52fr) auto;
+  gap:8px;align-items:start;padding:10px;min-width:0;
+}
+.script-row+.script-row{border-top:1px solid var(--line)}
+.script-row input,.script-row select,.script-row textarea,.script-row .select-shell{width:100%;min-width:0;max-width:100%}
+.script-row textarea{min-height:54px;height:54px;line-height:1.6;resize:vertical;padding:7px 8px;font-size:14px}
+.script-row label,.script-row .field-label{font-size:12px;color:var(--sub);line-height:1.4;margin:0 0 4px}
+.script-row-role,.script-row-text,.script-row-hold{min-width:0;display:grid;gap:4px}
+.script-row-hold input{font-variant-numeric:tabular-nums;padding-inline:6px}
+.script-row-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+.script-row-actions button{min-height:36px;height:36px;width:36px;padding:0}
+.script-row-actions button svg{width:18px;height:18px;flex:none}
+.script-row:is(.pause-row,.script-pause,[data-kind=pause]){background:color-mix(in srgb,var(--quiet) 55%,transparent)}
+.script-row:is(.pause-row,.script-pause,[data-kind=pause]) .script-row-actions{justify-self:end}
+#scriptDialog .script-footer{
+  flex:0 0 auto;min-width:0;
+  display:flex;justify-content:space-between;gap:12px;align-items:center;
+  padding:10px 18px 12px;border-top:1px solid var(--line);background:var(--paper);
+}
+#scriptSummary{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#scriptSummary.error,#scriptSummary.script-error,#scriptSummary[data-status=error]{color:var(--danger)}
+.script-footer-actions{display:flex;gap:6px;flex:0 0 auto}
+.script-footer-actions button{min-height:44px;height:44px}
+@media(max-width:700px){
+  #scriptDialog .script-head{padding:8px 12px 6px}
+  #scriptDialog .script-scroll{padding:10px 12px}
+  #scriptDialog .script-footer{padding:8px 12px 10px}
+  .script-row{grid-template-columns:minmax(0,1fr) minmax(76px,1fr) auto;gap:8px}
+  .script-row-text,.script-row>textarea{grid-column:1/-1;grid-row:2}
+  .script-row-role,.script-row-hold{align-self:start}
+  .script-row-actions{grid-column:3;grid-row:1}
+  .script-row-actions button,.script-scene-head .icon-btn{width:40px;height:44px;min-height:44px}
+}
+@media(max-width:440px){
+  #scriptDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:calc(var(--app-height,100dvh) - 12px);max-height:calc(var(--app-height,100dvh) - 12px);border-radius:14px}
+  .script-command-row{gap:5px}
+  .script-bulk{flex:1 1 120px}
+  .script-bulk-body{min-width:0}
+  .script-scene-head{gap:5px;padding:7px}
+  .script-scene-head input{flex-basis:120px}
+  .script-row{grid-template-columns:minmax(0,1fr) minmax(82px,.7fr);gap:6px;padding:8px}
+  .script-row-text,.script-row>textarea{grid-column:1/-1;grid-row:auto}
+  .script-row-actions{grid-column:1/-1;grid-row:auto}
+  .script-row-actions button{width:44px}
+  #scriptDialog .script-footer{flex-wrap:wrap;gap:4px}
+  #scriptDialog .script-footer:not(:has(#scriptSummary:empty)) #scriptSummary{flex-basis:100%}
+  .script-footer-actions{margin-left:auto}
+}
+@media(max-height:420px) and (orientation:landscape){
+  #scriptDialog{height:calc(var(--app-height,100dvh) - 12px);max-height:calc(var(--app-height,100dvh) - 12px)}
+  #scriptDialog .script-head{padding-block:2px}
+  #scriptDialog .script-footer{padding-block:4px}
+  #scriptDialog .script-scroll{padding-block:8px}
+}
+/* Put the compact role and timing fields on one baseline; wide dialogue
+   remains a full-width edit area on touch screens. */
+.script-bulk{flex:1 1 132px;width:auto}
+.script-bulk[open]{flex-basis:100%;max-width:none}
+@media(max-width:700px){
+  .script-row-role{grid-row:1;grid-column:1}
+  .script-row-hold{grid-row:1;grid-column:2}
+}
+@media(max-width:440px){
+  .script-row-text,.script-row>textarea{grid-row:2;grid-column:1/-1}
+  .script-row-actions{grid-row:3;grid-column:1/-1}
+}
+.script-row:is(.script-row-pause,.script-pause,[data-kind=pause]){background:color-mix(in srgb,var(--quiet) 55%,transparent)}
+@media(max-width:440px){
+  .script-row:is(.script-row-pause,.script-pause,[data-kind=pause]) .script-row-actions{grid-row:auto}
+}
+/* Section ordering and insertion use small neutral controls instead of new
+   floating cards. A selected scene remains traceable while editing rows. */
+.script-scene.selected{border-color:var(--focus)}
+.script-scene-order{font-family:var(--clock-font);font-size:12px;font-weight:650;color:var(--accent)}
+.script-scene-actions{display:flex;gap:2px;align-items:center;flex:none}
+.script-scene-add{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding:4px 10px}
+.script-scene-add button{background:transparent;color:var(--accent);height:36px;min-height:36px;padding-inline:8px;font-size:12px}
+.script-scene-add button:hover{background:var(--quiet)}
+.script-play[aria-pressed=true]{background:var(--accent2);color:var(--accent)}
+.script-row-pause .script-pause-label,.script-row-pause .script-pause-caption{display:flex;align-items:center;min-height:40px;color:var(--sub)}
+@media(max-width:700px){
+  .script-scene-actions .icon-btn,.script-scene-add button{height:44px;min-height:44px}
+}
+@media(max-width:440px){
+  .script-scene-head{flex-wrap:nowrap}
+  .script-scene-head .script-scene-name{flex:1 1 0;min-width:0}
+  .script-scene-actions{gap:0}
+  .script-scene-actions .icon-btn{width:36px}
+  .script-row-pause .script-row-text{display:none}
+  .script-row-pause .script-row-actions{grid-row:2}
+}
+/* A short script should not create a large empty desktop modal. The mobile
+   book retains its stable viewport, and longer scripts keep scrolling. */
+body[data-layout=desktop] #scriptDialog{height:fit-content;min-height:min(360px,calc(100dvh - 24px));max-height:min(760px,calc(100dvh - 24px))}
+.script-row{align-items:center}
+@media(max-width:700px){
+  .script-row-role,.script-row-hold{align-self:end}
+}
+
+.script-row .script-role-select{width:100%;max-width:100%;min-width:0;justify-content:space-between;height:var(--control-h);min-height:var(--control-h)}
+.script-row .script-role-select .select-value{font-weight:550}

@@ -181,3 +181,11 @@ body[data-layout=landscape][data-mobile-panel=""] .clip-meter{width:15px}
  body[data-layout=portrait] .timeline-track .ruler-window{height:17px;flex-basis:17px}
 }
 @media(prefers-reduced-motion:reduce){#sceneTrack .scene-card{animation:none;transition:none}}
+/* Explicit silent rhythm clips are editable intervals, distinct from the
+   automatic trailing scene gap. Their width still represents exact seconds. */
+.timeline .clips .pause-clip,.timeline-drag-ghost.pause-clip{background:color-mix(in srgb,#b99766 15%,var(--paper));box-shadow:inset 0 0 0 1px color-mix(in srgb,#b99766 58%,var(--line))}
+.timeline .clips .pause-clip.active{box-shadow:inset 0 0 0 2px var(--focus);background:color-mix(in srgb,#b99766 15%,var(--paper))}
+.timeline .clips .pause-clip.playing{background:color-mix(in srgb,#b99766 25%,var(--accent2))}
+.pause-clip .clip-meter{background:color-mix(in srgb,#b99766 16%,var(--quiet))}
+.pause-clip .clip-hold{background:repeating-linear-gradient(135deg,transparent 0 4px,#b99766 4px 5px,transparent 5px 8px);opacity:.6}
+.timeline .clips .pause-clip.tiny-clip{border-radius:2px;background:#b99766}

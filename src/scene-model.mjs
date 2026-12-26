@@ -10,10 +10,10 @@ const own = (value, key) => value && Object.hasOwn(value, key);
 const cloneBubble = bubble => copy(bubble);
 
 const localKeys = ['photoFit','filter','digicamStrength','digicamStamp','digicamDate',
-  'zoom','photoX','photoY','bubbles','clipOrder','clipHolds','cameraMotion'];
+  'zoom','photoX','photoY','bubbles','clipOrder','clipHolds','clipPauses','cameraMotion'];
 const globalKeys = ['title','ratio','sourceWidth','sourceHeight','anim','loop','mode'];
 const sceneDefaults = {photoFit:'contain',filter:'none',digicamStrength:80,digicamStamp:true,
-  digicamDate:'2004-06-18',zoom:100,photoX:50,photoY:50,cameraMotion:'none',minDuration:1.2,transition:'cut'};
+  digicamDate:'2004-06-18',zoom:100,photoX:50,photoY:50,cameraMotion:'none',minDuration:1.2,transition:'cut',clipPauses:{}};
 const fallbackBubble = () => ({speaker:'角色 1',pages:[''],x:.5,y:.28,width:.38,rotation:0,
   mirror:false,style:'line1',color:'#282a25',fontSize:100,personality:'normal',hz:425,rate:10,
   volume:90,soundEnabled:true,motion:'pop',hold:.6});
@@ -182,6 +182,7 @@ export function normalizeSceneProject(raw, makeId, normalizeLegacy) {
     scene.clipHolds = Object.fromEntries(Object.entries(legacy.clipHolds || {})
       .filter(([old,v]) => pageRemap.has(old) && Number.isFinite(v))
       .map(([old,v]) => [pageRemap.get(old),v]));
+    scene.clipPauses = Object.fromEntries(Object.entries(s.clipPauses || {}).filter(([old,v]) => pageRemap.has(old) && Number.isFinite(v) && v >= .1 && v <= 20).map(([old,v]) => [pageRemap.get(old),v]));
     normalizeClipOrder(scene,makeId);
     project.scenes.push(scene);
   }
@@ -205,7 +206,7 @@ export function addScene(project,makeId,{afterId,photoData,width,height,template
   const active = activeScene(project), reserved = reservedIds(project);
   const bubble = blankBubble(templateBubble || active?.bubbles[0],reserved,makeId);
   const scene = {...sceneDefaults,id:fresh(reserved,makeId,'scene'),name:'场景 '+(project.scenes.length+1),
-    assetId:null,bubbles:[bubble],clipOrder:[...bubble.pageIds],clipHolds:{}};
+    assetId:null,bubbles:[bubble],clipOrder:[...bubble.pageIds],clipHolds:{},clipPauses:{}};
   const index = project.scenes.findIndex(s => s.id === (afterId ?? active?.id));
   project.scenes.splice(index < 0 ? project.scenes.length : index+1,0,scene);
   if (imageData(photoData)) setScenePhoto(project,scene.id,photoData,width,height,makeId);
@@ -224,6 +225,7 @@ function assignNewBubbleIds(scene, reserved, makeId) {
   }
   scene.clipOrder = scene.clipOrder.map(id => pageRemap.get(id));
   scene.clipHolds = Object.fromEntries(Object.entries(scene.clipHolds || {}).filter(([id]) => pageRemap.has(id)).map(([id,v]) => [pageRemap.get(id),v]));
+  scene.clipPauses = Object.fromEntries(Object.entries(scene.clipPauses || {}).filter(([id]) => pageRemap.has(id)).map(([id,v]) => [pageRemap.get(id),v]));
 }
 
 export function duplicateScene(project,sceneId,makeId) {
@@ -263,6 +265,7 @@ function deleteDialogue(scene,bubble,index,reserved,makeId) {
   bubble.pages.splice(index,1); bubble.pageIds.splice(index,1);
   scene.clipOrder = scene.clipOrder.filter(id=>id!==clipId);
   delete scene.clipHolds[clipId];
+  if(scene.clipPauses) delete scene.clipPauses[clipId];
   if (!bubble.pages.length) {
     if (scene.bubbles.length > 1) scene.bubbles.splice(scene.bubbles.indexOf(bubble),1);
     else {
@@ -296,6 +299,7 @@ export function moveDialogue(project,sourceSceneId,clipId,targetSceneId,makeId,a
   const anchor = target.clipOrder.indexOf(afterClipId);
   target.clipOrder.splice(anchor>=0 ? anchor+1 : target.clipOrder.length,0,clipId);
   if (own(source.clipHolds,clipId)) target.clipHolds[clipId] = source.clipHolds[clipId];
+  if (own(source.clipPauses,clipId)) (target.clipPauses ||= {})[clipId] = source.clipPauses[clipId];
   deleteDialogue(source,b,entry.index,reserved,makeId);
   return true;
 }
@@ -316,7 +320,7 @@ export function splitScene(project,sceneId,afterClipId,makeId) {
   const reserved = reservedIds(project), suffix = source.clipOrder.slice(boundary+1);
   const suffixSet = new Set(suffix), target = copy(source);
   target.id = fresh(reserved,makeId,'scene'); target.name = (source.name+' · 续').slice(0,40);
-  target.bubbles=[]; target.clipOrder=suffix; target.clipHolds={};
+  target.bubbles=[]; target.clipOrder=suffix; target.clipHolds={}; target.clipPauses={};
   const remain = [];
   for (const bubble of source.bubbles) {
     const left=[], right=[];
@@ -335,6 +339,9 @@ export function splitScene(project,sceneId,afterClipId,makeId) {
   }
   for (const id of suffix) if (own(source.clipHolds,id)) {
     target.clipHolds[id]=source.clipHolds[id]; delete source.clipHolds[id];
+  }
+  for (const id of suffix) if (own(source.clipPauses,id)) {
+    target.clipPauses[id]=source.clipPauses[id]; delete source.clipPauses[id];
   }
   source.bubbles = remain; source.clipOrder = source.clipOrder.slice(0,boundary+1);
   // The original transition belongs to the original outgoing boundary.

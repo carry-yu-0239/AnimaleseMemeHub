@@ -170,6 +170,21 @@ fn valid_v2(value: &Value) -> bool {
                 return false;
             }
         }
+        // Pauses are explicit silent intervals keyed by the scene's own page IDs.
+        // A supplied clipOrder has already been checked against this same set.
+        if let Some(pauses) = scene.get("clipPauses") {
+            let Some(pauses) = pauses.as_object() else {
+                return false;
+            };
+            if !pauses.iter().all(|(id, pause)| {
+                page_ids.contains(id.as_str())
+                    && pause.as_f64().is_some_and(|seconds| {
+                        seconds.is_finite() && (0.1..=20.0).contains(&seconds)
+                    })
+            }) {
+                return false;
+            }
+        }
     }
     scene_ids.contains(active)
 }
@@ -295,6 +310,55 @@ mod tests {
         assert!(save(dir.path(), &current.to_string()).is_err());
         fs::write(dir.path().join(CURRENT), current.to_string()).unwrap();
         assert_eq!(load(dir.path()).unwrap(), Some(previous.to_string()));
+    }
+
+    #[test]
+    fn pauses_roundtrip_and_old_v2_remains_loadable() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = two_scenes();
+        save(dir.path(), &old.to_string()).unwrap();
+        assert_eq!(load(dir.path()).unwrap(), Some(old.to_string()));
+
+        let mut current = old.clone();
+        current["scenes"][0]["clipPauses"] = serde_json::json!({"line-a": 0.1});
+        current["scenes"][1]["clipPauses"] = serde_json::json!({"line-b": 20});
+        save(dir.path(), &current.to_string()).unwrap();
+        assert_eq!(load(dir.path()).unwrap(), Some(current.to_string()));
+
+        current["scenes"][0]["clipPauses"] = serde_json::json!({"line-b": 3});
+        assert!(save(dir.path(), &current.to_string()).is_err());
+        fs::write(dir.path().join(CURRENT), current.to_string()).unwrap();
+        assert_eq!(load(dir.path()).unwrap(), Some(old.to_string()));
+    }
+
+    #[test]
+    fn rejects_invalid_pause_values_and_references() {
+        let base = two_scenes();
+        for invalid in [
+            serde_json::json!({"line-b": 3}),
+            serde_json::json!({"missing": 2}),
+            serde_json::json!({"bubble-a": 2}),
+            serde_json::json!({"__proto__": 2}),
+            serde_json::json!({"line-a": 0.099}),
+            serde_json::json!({"line-a": -1}),
+            serde_json::json!({"line-a": 20.001}),
+            serde_json::json!({"line-a": "1"}),
+            serde_json::json!({"line-a": null}),
+            serde_json::json!({"line-a": true}),
+            serde_json::json!([]),
+            Value::Null,
+        ] {
+            let mut bad = base.clone();
+            bad["scenes"][0]["clipPauses"] = invalid.clone();
+            assert!(!accepts(&bad), "Accepted {invalid}");
+        }
+        let mut good = base.clone();
+        good["scenes"][0]["clipPauses"] = serde_json::json!({});
+        assert!(accepts(&good));
+        good["scenes"][0]["clipPauses"] = serde_json::json!({"line-a": 1.25});
+        assert!(accepts(&good));
+        let nonfinite = good.to_string().replace("1.25", "1e400");
+        assert!(!valid(nonfinite.as_bytes()));
     }
 
     #[test]
