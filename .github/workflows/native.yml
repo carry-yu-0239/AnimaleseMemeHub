@@ -105,10 +105,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Install pinned Android NDK and SDK
+        shell: bash
         run: |
-          sdkmanager "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0"
+          # GitHub-hosted runners already provide the Android command-line tools.
+          # The deprecated setup action requests the removed SDK package "tools".
+          manager="$(command -v sdkmanager || true)"
+          if [ -z "$manager" ]; then
+            manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          fi
+          test -x "$manager"
+          set +o pipefail
+          yes | "$manager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$manager" --sdk_root="$ANDROID_HOME" "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
