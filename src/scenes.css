@@ -1,0 +1,163 @@
+/* Filmstrip selects photographs and scenes; dialogue timestamps keep their
+   own existing timeline axis. No scene-card size represents elapsed time. */
+.scene-bar {
+  min-width:0;
+  flex:0 0 auto;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  padding:6px 8px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--paper);
+}
+.scene-label {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  padding-inline:3px;
+  white-space:nowrap;
+  color:var(--sub);
+}
+.scene-label strong{font-weight:600;font-size:12px}
+.scene-label svg{width:16px;height:16px}
+.scene-strip {
+  display:flex;
+  align-items:stretch;
+  min-width:0;
+  gap:6px;
+  padding:3px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scroll-padding-inline:6px;
+  scrollbar-width:thin;
+  scrollbar-color:var(--scroll) transparent;
+  overscroll-behavior-inline:contain;
+  touch-action:pan-x;
+}
+.scene-strip:empty{min-height:46px}
+.scene-strip .scene-card,.scene-strip button[data-scene-id] {
+  position:relative;
+  min-width:0;
+  flex:0 0 152px;
+  display:grid;
+  grid-template-columns:52px minmax(0,1fr);
+  align-items:center;
+  gap:7px;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--quiet);
+  text-align:left;
+  color:var(--ink);
+  touch-action:pan-x;
+  transition:background .15s var(--ease-out),border-color .15s var(--ease-out);
+}
+.scene-strip .scene-card:hover,.scene-strip button[data-scene-id]:hover{border-color:var(--scroll);background:var(--tap)}
+.scene-strip .scene-card:is(.active,.selected,[aria-selected=true],[aria-current=true],[aria-pressed=true]),
+.scene-strip button[data-scene-id]:is(.active,.selected,[aria-current=true],[aria-pressed=true]){
+  background:var(--accent2);
+  border-color:var(--focus);
+  box-shadow:inset 0 0 0 1px var(--focus);
+}
+.scene-strip .scene-card:focus-visible,.scene-strip button[data-scene-id]:focus-visible{outline-offset:-2px}
+.scene-thumb,.scene-thumbnail,.scene-card>img,.scene-card>canvas{
+  min-width:0;
+  width:52px;
+  height:38px;
+  border-radius:5px;
+  overflow:hidden;
+  object-fit:cover;
+  background-size:cover;
+  background-position:center;
+  background-color:var(--stage-bg);
+}
+.scene-card img{display:block;width:100%;height:100%;object-fit:cover}
+.scene-info,.scene-meta,.scene-caption{display:grid;gap:3px;min-width:0;align-content:center}
+.scene-title,.scene-name{font-size:12px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:16px;min-width:0}
+.scene-caption b{font-family:var(--clock-font);font-weight:650;font-size:10px;color:var(--accent);line-height:12px;min-width:0}
+.scene-caption>span{font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+.scene-caption:has(.scene-time){grid-template-columns:minmax(0,1fr) auto;column-gap:3px;row-gap:1px}
+.scene-caption:has(.scene-time)>span:not(.scene-time){grid-column:1 / -1;grid-row:2}
+.scene-time,.scene-duration{font-size:10px;line-height:14px;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scene-tools{min-width:0;display:flex;align-items:center;gap:4px}
+.scene-tools button{height:40px;min-height:40px;padding:0 8px}
+.scene-tools #sceneMenu{width:40px;padding:0}
+.scene-tools button svg{width:18px;height:18px;flex:none}
+.scene-settings-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,1fr);gap:12px;align-items:center;margin-top:12px}
+.scene-settings-row label{font-size:13px;font-weight:600}
+.scene-settings-row>input,.scene-settings-row select,.scene-settings-row .select-shell{width:100%;min-width:0}
+.scene-dialog-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+.scene-dialog-actions button{height:40px;padding-inline:9px}
+#sceneDialog .dialog-head form{display:contents}
+
+@media(max-height:640px){
+  body[data-layout=desktop] .scene-bar{padding-block:2px}
+  body[data-layout=desktop] .scene-card{padding-block:2px}
+}
+body[data-layout=portrait] .scene-bar {grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:3px 4px;border-radius:12px}
+body[data-layout=portrait] .scene-label{display:none}
+body[data-layout=portrait] .scene-strip .scene-card,body[data-layout=portrait] .scene-strip button[data-scene-id]{flex-basis:132px;grid-template-columns:42px minmax(0,1fr);padding:3px;gap:5px}
+body[data-layout=portrait] .scene-thumb,body[data-layout=portrait] .scene-thumbnail,body[data-layout=portrait] .scene-card>img,body[data-layout=portrait] .scene-card>canvas{width:42px;height:36px}
+body[data-layout=portrait] .scene-tools button{height:44px;min-height:44px;width:44px;padding:0}
+body[data-layout=portrait] .scene-tools #addScenes span{display:none}
+body[data-layout=portrait][data-mobile-panel]:not([data-mobile-panel=""]) .scene-bar{display:none}
+
+body[data-layout=landscape] .scene-bar{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:2px 4px;border-radius:10px}
+body[data-layout=landscape] .scene-label{display:none}
+body[data-layout=landscape] .scene-strip{padding-block:1px;gap:4px}
+body[data-layout=landscape] .scene-strip .scene-card,body[data-layout=landscape] .scene-strip button[data-scene-id]{flex-basis:118px;grid-template-columns:38px minmax(0,1fr);padding:3px;gap:4px}
+body[data-layout=landscape] .scene-thumb,body[data-layout=landscape] .scene-thumbnail,body[data-layout=landscape] .scene-card>img,body[data-layout=landscape] .scene-card>canvas{width:38px;height:28px}
+body[data-layout=landscape] .scene-tools button{height:44px;min-height:44px;width:44px;padding:0}
+body[data-layout=landscape] .scene-tools #addScenes span{display:none}
+/* The vertical timeline keeps its second column; the filmstrip sits beneath
+   the preview rather than competing with the time ruler. */
+body[data-layout=landscape][data-mobile-panel=""] .center {
+  grid-template-rows:28px minmax(0,1fr) auto;
+}
+body[data-layout=landscape][data-mobile-panel=""] .scene-bar{grid-column:1;grid-row:3}
+body[data-layout=landscape][data-mobile-panel=""] .timeline{grid-row:1/span 3}
+body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""]) .scene-bar{display:none}
+@media(max-height:330px){
+  body[data-layout=landscape][data-mobile-panel=""] .center{grid-template-rows:24px minmax(0,1fr) auto}
+  body[data-layout=landscape] .scene-strip .scene-card{flex-basis:100px;grid-template-columns:32px minmax(0,1fr)}
+  body[data-layout=landscape] .scene-thumb,body[data-layout=landscape] .scene-thumbnail{width:32px}
+}
+@media(prefers-reduced-motion:reduce){.scene-strip .scene-card{transition:none}}
+/* Touch strips scroll by swipe; remove the horizontal scrollbar's extra
+   height on compact displays. Their 44px command hit targets are preserved. */
+body[data-layout=portrait] .scene-strip,body[data-layout=landscape] .scene-strip{scrollbar-width:none}
+@media(max-height:640px){
+  body[data-layout=portrait] .scene-bar{padding-block:2px}
+  body[data-layout=portrait] .scene-strip{padding-block:1px}
+  body[data-layout=portrait] .scene-card{padding-block:3px;min-height:44px}
+  body[data-layout=portrait] .scene-thumb{height:34px}
+}
+/* At phone-landscape heights the settings remain a single, tappable table
+   rather than hiding everyday actions below the fold. */
+@media(max-height:420px) and (orientation:landscape){
+  #sceneDialog[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,1fr);align-items:center;gap:8px;padding:10px 14px}
+  #sceneDialog .dialog-head{grid-column:1/-1;margin:0}
+  #sceneDialog .field-label{margin:0}
+  #sceneDialog .scene-settings-row{display:contents}
+  #sceneDialog .scene-dialog-actions{grid-column:1/-1;margin:2px 0 0;padding-top:8px}
+  #sceneDialog .scene-dialog-actions button{min-height:44px}
+}
+.scene-strip .scene-thumb {position:relative}
+.scene-strip .scene-grip {position:absolute;display:grid;place-items:center;top:1px;left:1px;width:22px;height:24px;touch-action:none;border-radius:5px;background:#191a19b5;color:#fff;cursor:grab}
+.scene-strip .scene-grip svg {width:16px;height:16px}
+.scene-strip .scene-card.drag-source {opacity:.45}
+.scene-strip .scene-card.drop-before {box-shadow:inset 3px 0 var(--focus)}
+.scene-strip .scene-card.drop-after {box-shadow:inset -3px 0 var(--focus)}
+.scene-strip .scene-card.playing {border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.scene-drag-ghost {display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:6px;padding:3px;border-radius:9px;background:var(--paper);border:1px solid var(--focus);box-shadow:0 10px 28px #0003;color:var(--ink)}
+.scene-drag-ghost .scene-thumb {width:44px;height:38px;position:relative;overflow:hidden;border-radius:6px}
+.scene-drag-ghost img {display:block;width:100%;height:100%;object-fit:cover}
+.scene-drag-ghost .scene-grip {display:none}
+#reuseRoleRow{margin-block:6px 4px}
+@media(max-width:650px) and (orientation:landscape){
+ body[data-layout=landscape][data-mobile-panel=""] .timeline-head{grid-template-columns:34px 30px minmax(0,1fr)}
+ body[data-layout=landscape][data-mobile-panel=""] .timeline-title .play-btn,body[data-layout=landscape][data-mobile-panel=""] .timeline-title #stop{width:34px;min-width:0}
+ body[data-layout=landscape][data-mobile-panel=""] .timecode{font-size:10px;letter-spacing:-.3px;justify-content:flex-end;padding:0}
+}

@@ -23,7 +23,7 @@ body {margin:0}
 </style><div id="clips">
 ${Array.from({length:7},(_,i)=>`<div class="clip" data-clip-id="${i}" tabindex="0"><span class="clip-grip">grip</span><button data-clip-control>trim</button>Card ${i}</div>`).join('')}
 </div><script type="module" id="fixture"></script>`;
-async function setup(t, touch=false) {
+async function setup(t, touch=false, extraOptions={}) {
  const browser = await chromium.launch({headless:true,executablePath:process.env.TIMELINE_CHROMIUM||undefined,args:['--no-sandbox']});
  t.after(()=>browser.close());
  const page = await browser.newPage({viewport:{width:580,height:480},hasTouch:touch,isMobile:touch});
@@ -34,6 +34,7 @@ async function setup(t, touch=false) {
  window.moves=[];window.started=0;window.ended=0;window.clicks=0;
  clips.addEventListener('click',()=>clicks++);
  window.drag=installTimelineDrag(clips,{
+  ...${JSON.stringify(extraOptions)},
   onStart:()=>started++,onEnd:()=>ended++,
   onMove:(source,target,after)=>{
    moves.push([source,target,after]);
@@ -91,4 +92,22 @@ test('touch grip drags, ordinary touch card body scrolls', {skip:unsupported}, a
  assert.equal((await state(page)).started,1);
  await page.waitForTimeout(100);
  assert.ok(await page.evaluate(()=>document.querySelector('#clips').scrollLeft)>0);
+});
+test('scene ownership transfer can use the same global insertion slot', {skip:unsupported}, async t=>{
+ const page=await setup(t,false,{groupAttribute:'data-scene-id'});
+ await page.evaluate(()=>[...document.querySelectorAll('.clip')].forEach((el,i)=>el.dataset.sceneId=i===0?'a':'b'));
+ await page.mouse.move(70,40);await page.mouse.down();
+ await page.mouse.move(160,40,{steps:6});
+ assert.equal(await page.locator('[data-clip-id="1"].drop-before').count(),1);
+ await page.mouse.up();
+ assert.deepEqual((await state(page)).moves,[['0','1',false]]);
+});
+test('custom scene-card IDs, grip and ghost class support independent filmstrip', {skip:unsupported}, async t=>{
+ const page=await setup(t,false,{cardSelector:'.scene-card[data-scene-id]',gripSelector:'.scene-grip',idAttribute:'data-scene-id',ghostClass:'scene-drag-ghost'});
+ await page.evaluate(()=>[...document.querySelectorAll('.clip')].forEach(el=>{el.classList.add('scene-card');el.dataset.sceneId=el.dataset.clipId;el.querySelector('.clip-grip').classList.add('scene-grip')}));
+ await page.mouse.move(70,40);await page.mouse.down();await page.mouse.move(254,40,{steps:8});
+ assert.equal(await page.locator('.scene-drag-ghost').count(),1);
+ await page.mouse.up();
+ assert.deepEqual((await state(page)).moves,[['0','2',false]]);
+ assert.equal(await page.locator('.scene-drag-ghost').count(),0);
 });

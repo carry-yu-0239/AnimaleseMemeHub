@@ -7,6 +7,12 @@ export type TimelineDragOptions = {
   onStart?: () => void;
   onEnd?: () => void;
   canDrag?: () => boolean;
+  cardSelector?: string;
+  gripSelector?: string;
+  idAttribute?: string;
+  ghostClass?: string;
+  /** A drop may change group even when the global list order stays unchanged. */
+  groupAttribute?: string;
 };
 
 type PointerDrag = {
@@ -29,10 +35,15 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
   let session: PointerDrag | null = null;
   let frame = 0;
   let suppressUntil = 0;
+  const cardSelector=options.cardSelector||".clip[data-clip-id]";
+  const gripSelector=options.gripSelector||".clip-grip";
+  const idAttribute=options.idAttribute||"data-clip-id";
+  const ghostClass=options.ghostClass||"timeline-drag-ghost";
+  const cardId=(element?: Element)=>element?.getAttribute(idAttribute)||undefined;
 
   const cards = () => Array.from(container.children).filter(
     (node): node is HTMLElement => node instanceof HTMLElement &&
-      node.matches(".clip[data-clip-id]")
+      node.matches(cardSelector)
   );
   const vertical = () => getComputedStyle(container).flexDirection.startsWith("column");
   const allowed = () => options.canDrag?.() !== false;
@@ -53,8 +64,8 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
       return;
     }
     const list = cards();
-    const current = list.findIndex(c => c.dataset.clipId === s.sourceId);
-    const rest = list.filter(c => c.dataset.clipId !== s.sourceId);
+    const current = list.findIndex(c => cardId(c) === s.sourceId);
+    const rest = list.filter(c => cardId(c) !== s.sourceId);
     const isVertical = vertical();
     const point = isVertical ? s.y : s.x;
     let slot = rest.findIndex(c => {
@@ -63,13 +74,29 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
     });
     if (slot < 0) slot = rest.length;
 
-    // Inserting at the original position is a no-op.
-    if (!rest.length || slot === current) {
+    if (!rest.length) {
       clearTarget(s);
       return;
     }
-    const after = slot === rest.length;
-    const target = rest[after ? slot - 1 : slot];
+    let after = slot === rest.length;
+    let target = rest[after ? slot - 1 : slot];
+    if(options.groupAttribute){
+      // Adjacent clips may be owned by different scenes. Respect the card half
+      // being hovered rather than canonicalizing every slot to "before next".
+      const box=(c:HTMLElement)=>{const r=c.getBoundingClientRect();return isVertical?[r.top,r.bottom]:[r.left,r.right]};
+      const hovered=rest.find(c=>{const [lo,hi]=box(c);return point>=lo&&point<=hi});
+      if(hovered){target=hovered;const [lo,hi]=box(target);after=point>=(lo+hi)/2;}
+      else{
+        const sourceBox=box(s.source);
+        if(point>=sourceBox[0]&&point<=sourceBox[1]){clearTarget(s);return}
+        let closest=Infinity;
+        for(const card of rest){const [lo,hi]=box(card);for(const [boundary,end] of [[lo,false],[hi,true]] as const){const distance=Math.abs(point-boundary);if(distance<closest){closest=distance;target=card;after=end}}}
+      }
+      slot=rest.indexOf(target)+(after?1:0);
+    }
+    // The same global slot may transfer ownership in a multi-scene timeline.
+    const transfer=!!options.groupAttribute&&s.source.getAttribute(options.groupAttribute)!==target.getAttribute(options.groupAttribute);
+    if(slot===current&&!transfer){clearTarget(s);return}
     if (target !== s.target || after !== s.after) {
       clearTarget(s);
       s.target = target;
@@ -117,7 +144,7 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
     s.active = true;
     options.onStart?.();
     // An onStart callback may update the timeline DOM.
-    const live = cards().find(c => c.dataset.clipId === s.sourceId);
+    const live = cards().find(c => cardId(c) === s.sourceId);
     if (!live || session !== s) {
       if (session === s) finish(false);
       return;
@@ -128,9 +155,9 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
     s.offsetY = Math.max(0, Math.min(s.startY - r.top, r.height));
     const ghost = live.cloneNode(true) as HTMLElement;
     ghost.classList.remove("drag-source", "drop-before", "drop-after");
-    ghost.classList.add("timeline-drag-ghost");
+    ghost.classList.add(ghostClass);
     ghost.removeAttribute("id");
-    ghost.removeAttribute("data-clip-id");
+    ghost.removeAttribute(idAttribute);
     ghost.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
     ghost.setAttribute("aria-hidden", "true");
     ghost.inert = true;
@@ -155,7 +182,7 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
     session = null;
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
-    const targetId = s.target?.dataset.clipId;
+    const targetId = cardId(s.target);
     clearTarget(s);
     s.source.classList.remove("drag-source");
     s.ghost?.remove();
@@ -181,13 +208,13 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
   container.addEventListener("pointerdown", e => {
     if (session || !e.isPrimary || e.button !== 0 || !allowed()) return;
     if (!(e.target instanceof Element)) return;
-    const card = e.target.closest<HTMLElement>(".clip[data-clip-id]");
-    if (!card || card.parentElement !== container || !card.dataset.clipId) return;
-    const grip = e.target.closest(".clip-grip");
+    const card = e.target.closest<HTMLElement>(cardSelector);
+    if (!card || card.parentElement !== container || !cardId(card)) return;
+    const grip = e.target.closest(gripSelector);
     if (e.pointerType !== "mouse" && !grip) return;
     if (!grip && e.target.closest("button,input,select,textarea,a,[contenteditable=true],[data-clip-control]")) return;
     session = {
-      pointerId: e.pointerId, sourceId: card.dataset.clipId, source: card,
+      pointerId: e.pointerId, sourceId: cardId(card)!, source: card,
       startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
       offsetX: 0, offsetY: 0, active: false, after: false
     };
@@ -246,7 +273,7 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
   container.addEventListener("keydown", e => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !allowed() || session) return;
     if (!(e.target instanceof Element)) return;
-    const card = e.target.closest<HTMLElement>(".clip[data-clip-id]");
+    const card = e.target.closest<HTMLElement>(cardSelector);
     if (!card || card !== document.activeElement || card.parentElement !== container) return;
     const direction = ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1
       : ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : 0;
@@ -254,10 +281,10 @@ export function installTimelineDrag(container: HTMLElement, options: TimelineDra
     const list = cards();
     const to = list[list.indexOf(card) + direction];
     if (!to) return;
-    const sourceId = card.dataset.clipId!;
+    const sourceId = cardId(card)!;
     e.preventDefault();
-    options.onMove(sourceId, to.dataset.clipId!, direction > 0);
-    cards().find(c => c.dataset.clipId === sourceId)?.focus({ preventScroll: true });
+    options.onMove(sourceId, cardId(to)!, direction > 0);
+    cards().find(c => cardId(c) === sourceId)?.focus({ preventScroll: true });
   });
 
   return {
