@@ -14,6 +14,9 @@ const PREVIOUS: &str = "draft.previous.json";
 const LIMIT: usize = 64 * 1024 * 1024;
 const MAX_SCENES: usize = 60;
 const MAX_BUBBLES: usize = 40;
+const MAX_SOUND_ASSETS: usize = 40;
+const MAX_SOUND_CLIPS: usize = 100;
+const SOUND_LIMIT: usize = 12 * 1024 * 1024;
 
 fn valid(bytes: &[u8]) -> bool {
     if bytes.len() > LIMIT {
@@ -24,7 +27,7 @@ fn valid(bytes: &[u8]) -> bool {
     };
     match value.get("version").and_then(Value::as_u64) {
         // Keep the original v1 journal acceptance rules for old drafts.
-        Some(1) => bubbles(&value).is_some(),
+        Some(1) => valid_v1(&value),
         Some(2) => valid_v2(&value),
         _ => false,
     }
@@ -49,6 +52,119 @@ fn safe_id(id: &str) -> bool {
 
 fn read_id(value: &Value) -> Option<&str> {
     value.as_str().filter(|id| safe_id(id))
+}
+
+fn valid_v1(value: &Value) -> bool {
+    let Some(entries) = bubbles(value) else { return false; };
+    // Legacy snapshots did not require IDs: preserve this acceptance rule.
+    // If a newer snapshot attaches audio to a v1 draft, reserve any legacy IDs
+    // that do exist so that audio cannot collide with those entries.
+    let mut ids = HashSet::new();
+    if value.get("soundAssets").is_some() || value.get("soundClips").is_some() {
+        for bubble in entries {
+            for key in ["id", "roleId"] {
+                if let Some(id) = bubble.get(key).and_then(Value::as_str) {
+                    ids.insert(id);
+                }
+            }
+            if let Some(pages) = bubble.get("pageIds").and_then(Value::as_array) {
+                ids.extend(pages.iter().filter_map(Value::as_str));
+            }
+        }
+    }
+    valid_sound(value, &mut ids)
+}
+
+fn finite_number(value: &Value, field: &str) -> Option<f64> {
+    value.get(field)?.as_f64().filter(|n| n.is_finite())
+}
+
+fn in_range(value: &Value, field: &str, min: f64, max: f64) -> bool {
+    finite_number(value, field).is_some_and(|n| (min..=max).contains(&n))
+}
+
+fn audio_uri(data: &str) -> bool {
+    let Some((mime, payload)) = data.strip_prefix("data:audio/").and_then(|uri| uri.split_once(";base64,")) else {
+        return false;
+    };
+    if mime.is_empty()
+        || !mime.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'.' | b'+'))
+        || payload.is_empty()
+        || payload.len() % 4 != 0
+    {
+        return false;
+    }
+    let unpadded = payload.trim_end_matches('=');
+    let padding = payload.len() - unpadded.len();
+    padding <= 2
+        && !unpadded.is_empty()
+        && unpadded.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'/'))
+}
+
+fn valid_sound<'a>(value: &'a Value, ids: &mut HashSet<&'a str>) -> bool {
+    let mut total: usize = 0;
+    let assets = match value.get("soundAssets") {
+        None => None,
+        Some(assets) => {
+            let Some(assets) = assets.as_object() else { return false; };
+            if assets.len() > MAX_SOUND_ASSETS { return false; }
+            for (id, asset) in assets {
+                let Some(data) = asset.get("data").and_then(Value::as_str) else { return false; };
+                let Some(next) = total.checked_add(data.len()) else { return false; };
+                total = next;
+                if total > SOUND_LIMIT
+                    || !safe_id(id)
+                    || !ids.insert(id.as_str())
+                    || !audio_uri(data)
+                    || !asset.get("name").and_then(Value::as_str).is_some_and(|name| {
+                        !name.is_empty() && name.encode_utf16().take(201).count() <= 200
+                    })
+                    || !finite_number(asset, "duration").is_some_and(|n| n > 0.0)
+                {
+                    return false;
+                }
+            }
+            Some(assets)
+        }
+    };
+    let Some(clips) = value.get("soundClips") else { return true; };
+    let Some(clips) = clips.as_array() else { return false; };
+    if clips.len() > MAX_SOUND_CLIPS { return false; }
+    for clip in clips {
+        let (Some(id), Some(asset_id), Some(offset), Some(duration)) = (
+            clip.get("id").and_then(read_id),
+            clip.get("assetId").and_then(read_id),
+            finite_number(clip, "offset"),
+            finite_number(clip, "duration"),
+        ) else { return false; };
+        let Some(asset_duration) = assets
+            .and_then(|assets| assets.get(asset_id))
+            .and_then(|asset| finite_number(asset, "duration")) else { return false; };
+        if !ids.insert(id)
+            || !in_range(clip, "start", 0.0, 180.0)
+            || offset < 0.0
+            || duration <= 0.0
+            || duration > 180.0
+            || offset + duration > asset_duration
+            || !in_range(clip, "gain", 0.0, 1.5)
+            || !in_range(clip, "fadeIn", 0.0, duration / 2.0)
+            || !in_range(clip, "fadeOut", 0.0, duration / 2.0)
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_camera(value: &Value) -> bool {
+    ["from", "to"].iter().all(|field| {
+        value.get(field).is_some_and(|point| {
+            in_range(point, "zoom", 100.0, 200.0)
+                && in_range(point, "x", 0.0, 100.0)
+                && in_range(point, "y", 0.0, 100.0)
+        })
+    }) && matches!(value.get("easing").and_then(Value::as_str), Some("linear" | "ease" | "easeInOut"))
+        && value.get("bubbleFollow").is_some_and(Value::is_boolean)
 }
 
 fn image_uri(data: &str) -> bool {
@@ -107,6 +223,9 @@ fn valid_v2(value: &Value) -> bool {
         }
         scene_ids.insert(id);
         if !asset.is_null() && !read_id(asset).is_some_and(|id| assets.contains_key(id)) {
+            return false;
+        }
+        if scene.get("cameraKeyframes").is_some_and(|camera| !valid_camera(camera)) {
             return false;
         }
 
@@ -186,7 +305,7 @@ fn valid_v2(value: &Value) -> bool {
             }
         }
     }
-    scene_ids.contains(active)
+    scene_ids.contains(active) && valid_sound(value, &mut ids)
 }
 
 fn read_valid(path: &Path) -> Option<Vec<u8>> {
@@ -359,6 +478,153 @@ mod tests {
         assert!(accepts(&good));
         let nonfinite = good.to_string().replace("1.25", "1e400");
         assert!(!valid(nonfinite.as_bytes()));
+    }
+
+    fn sound_story() -> Value {
+        let mut project = two_scenes();
+        project["soundAssets"] = serde_json::json!({"audio-a": {
+            "data": "data:audio/wav;base64,QUJDRA==", "name": "风声.wav", "duration": 12.0
+        }});
+        project["soundClips"] = serde_json::json!([{
+            "id": "sound-a", "assetId": "audio-a", "start": 180.0, "offset": 4.0,
+            "duration": 8.0, "gain": 1.5, "fadeIn": 4.0, "fadeOut": 0.0
+        }]);
+        project["scenes"][0]["cameraKeyframes"] = serde_json::json!({
+            "from": {"zoom": 100, "x": 0, "y": 100},
+            "to": {"zoom": 200, "x": 100, "y": 0},
+            "easing": "easeInOut", "bubbleFollow": false
+        });
+        project
+    }
+
+    #[test]
+    fn audio_and_camera_roundtrip_and_invalid_snapshot_recovery() {
+        let d = tempfile::tempdir().unwrap();
+        let with_sound = sound_story();
+        let old = two_scenes();
+        save(d.path(), &old.to_string()).unwrap();
+        save(d.path(), &with_sound.to_string()).unwrap();
+        assert_eq!(load(d.path()).unwrap(), Some(with_sound.to_string()));
+        let mut next = with_sound.clone();
+        next["title"] = "新版".into();
+        save(d.path(), &next.to_string()).unwrap();
+        next["soundClips"][0]["assetId"] = "missing".into();
+        assert!(save(d.path(), &next.to_string()).is_err());
+        fs::write(d.path().join(CURRENT), next.to_string()).unwrap();
+        assert_eq!(load(d.path()).unwrap(), Some(with_sound.to_string()));
+    }
+
+    #[test]
+    fn sound_rejects_bad_clip_values_and_shared_namespace_collisions() {
+        let base = sound_story();
+        assert!(accepts(&base));
+        for (key, invalid) in [
+            ("id", serde_json::json!("audio-a")),
+            ("id", serde_json::json!("scene-a")),
+            ("id", serde_json::json!("line-a")),
+            ("id", serde_json::json!("cat")),
+            ("id", serde_json::json!("photo")),
+            ("id", serde_json::json!("bubble-a")),
+            ("id", serde_json::json!("constructor")),
+            ("assetId", serde_json::json!("photo")),
+            ("start", serde_json::json!(180.01)),
+            ("start", serde_json::json!(-0.1)),
+            ("offset", serde_json::json!(-0.1)),
+            ("offset", serde_json::json!(4.001)),
+            ("duration", serde_json::json!(0)),
+            ("duration", serde_json::json!(181)),
+            ("gain", serde_json::json!(1.51)),
+            ("gain", serde_json::json!(-0.01)),
+            ("fadeIn", serde_json::json!(4.001)),
+            ("fadeOut", serde_json::json!(-1)),
+            ("duration", serde_json::json!("8")),
+            ("gain", Value::Null),
+        ] {
+            let mut bad = base.clone();
+            bad["soundClips"][0][key] = invalid.clone();
+            assert!(!accepts(&bad), "Accepted clip {key}: {invalid}");
+        }
+        let mut bad = base.clone();
+        bad["soundClips"] = serde_json::json!([base["soundClips"][0].clone(), base["soundClips"][0].clone()]);
+        assert!(!accepts(&bad));
+        let mut bad = base.clone();
+        bad["soundAssets"]["cat"] = base["soundAssets"]["audio-a"].clone();
+        assert!(!accepts(&bad));
+        let mut bad = base.clone();
+        bad.as_object_mut().unwrap().remove("soundAssets");
+        assert!(!accepts(&bad));
+        assert!(!valid(base.to_string().replace("1.5", "1e400").as_bytes()));
+    }
+
+    #[test]
+    fn sound_assets_enforce_uri_type_duration_name_counts_and_aggregate_budget() {
+        let base = sound_story();
+        for (key, invalid) in [
+            ("data", serde_json::json!("data:image/png;base64,QUJD")),
+            ("data", serde_json::json!("https://example.com/audio.wav")),
+            ("data", serde_json::json!("data:audio/wav,QUJD")),
+            ("data", serde_json::json!("data:audio/wav;base64,==AA")),
+            ("data", serde_json::json!("data:audio/wav;base64,AAAA====")),
+            ("data", serde_json::json!("data:audio/wav;base64,")),
+            ("name", serde_json::json!("")),
+            ("name", serde_json::json!("猫".repeat(201))),
+            ("duration", serde_json::json!(-3)),
+            ("duration", serde_json::json!(0)),
+        ] {
+            let mut bad = base.clone();
+            bad["soundAssets"]["audio-a"][key] = invalid.clone();
+            assert!(!accepts(&bad), "Accepted asset {key}: {invalid}");
+        }
+        let mut bad = base.clone();
+        for n in 0..MAX_SOUND_ASSETS {
+            bad["soundAssets"][format!("extra-{n}")] = base["soundAssets"]["audio-a"].clone();
+        }
+        assert!(!accepts(&bad));
+        let mut bad = base.clone();
+        bad["soundClips"] = Value::Array((0..=MAX_SOUND_CLIPS).map(|n| {
+            let mut clip = base["soundClips"][0].clone();
+            clip["id"] = format!("extra-clip-{n}").into();
+            clip
+        }).collect());
+        assert!(!accepts(&bad));
+        let mut bad = base.clone();
+        let data = format!("data:audio/wav;base64,{}", "A".repeat(SOUND_LIMIT / 2));
+        bad["soundAssets"]["audio-a"]["data"] = data.clone().into();
+        assert!(accepts(&bad));
+        bad["soundAssets"]["extra-audio"] = base["soundAssets"]["audio-a"].clone();
+        bad["soundAssets"]["extra-audio"]["data"] = data.into();
+        assert!(!accepts(&bad)); // includes both URI headers in the aggregate
+    }
+
+    #[test]
+    fn camera_keyframes_enforce_fields_and_bounds() {
+        let base = sound_story();
+        for (point, field, invalid) in [
+            ("from", "zoom", serde_json::json!(99.99)),
+            ("to", "zoom", serde_json::json!(200.01)),
+            ("from", "x", serde_json::json!(-1)),
+            ("to", "y", serde_json::json!(101)),
+            ("from", "x", serde_json::json!("3")),
+        ] {
+            let mut bad = base.clone();
+            bad["scenes"][0]["cameraKeyframes"][point][field] = invalid;
+            assert!(!accepts(&bad));
+        }
+        for (field, invalid) in [
+            ("easing", serde_json::json!("unknown")),
+            ("bubbleFollow", serde_json::json!(1)),
+            ("from", Value::Null),
+            ("to", serde_json::json!({"zoom": 100})),
+        ] {
+            let mut bad = base.clone();
+            bad["scenes"][0]["cameraKeyframes"][field] = invalid;
+            assert!(!accepts(&bad));
+        }
+        for easing in ["linear", "ease", "easeInOut"] {
+            let mut good = base.clone();
+            good["scenes"][0]["cameraKeyframes"]["easing"] = easing.into();
+            assert!(accepts(&good));
+        }
     }
 
     #[test]

@@ -23,7 +23,7 @@ export function extractScript(project){
 }
 
 function allocateIdFactory(project,makeId){
-  const used=new Set(Object.keys(project.assets||{}));
+  const used=new Set([...Object.keys(project.assets||{}),...Object.keys(project.soundAssets||{}),...(project.soundClips||[]).map(c=>c.id)]);
   for(const scene of project.scenes){
     used.add(scene.id);
     for(const b of scene.bubbles){used.add(b.id);used.add(b.roleId);b.pageIds.forEach(id=>used.add(id));}
@@ -52,7 +52,7 @@ function string(value,label,max,allowBlank=false){
 export function applyScript(project,draft,makeId,makeBubble){
   if(!Array.isArray(draft)||draft.length<1||draft.length>60)fail('剧本须包含 1—60 个场景');
   if(typeof makeBubble!=='function')fail('缺少角色创建方法');
-  const result=bindActiveScene({...copy(Object.fromEntries(Object.entries(project).filter(([k])=>k!=='assets'))),assets:Object.fromEntries(Object.entries(project.assets||{}).map(([id,a])=>[id,{...a}]))},makeId);
+  const result=bindActiveScene({...copy(Object.fromEntries(Object.entries(project).filter(([k])=>k!=='assets'&&k!=='soundAssets'))),assets:Object.fromEntries(Object.entries(project.assets||{}).map(([id,a])=>[id,{...a}])),soundAssets:Object.fromEntries(Object.entries(project.soundAssets||{}).map(([id,a])=>[id,{...a}]))},makeId);
   const allocate=allocateIdFactory(result,makeId);
   const scenesById=new Map(result.scenes.map(s=>[s.id,s]));
   const entries=new Map(), roleTemplates=new Map(), speakerRoles=new Map();
@@ -88,7 +88,7 @@ export function applyScript(project,draft,makeId,makeBubble){
       if(seenScenes.has(next.sceneId)||!scenesById.has(next.sceneId))fail('场景重复或已不存在');
       seenScenes.add(next.sceneId);scene=scenesById.get(next.sceneId);
     }else{
-      const prior=out.at(-1)||activeScene(result);scene=addScene(result,allocate,{templateBubble:prior?.bubbles?.[0]||activeTemplate||makeBubble(0)});if(prior){scene.assetId=prior.assetId;for(const k of ['photoFit','filter','digicamStrength','digicamStamp','digicamDate','zoom','photoX','photoY','cameraMotion'])scene[k]=prior[k]}
+      const prior=out.at(-1)||activeScene(result);scene=addScene(result,allocate,{templateBubble:prior?.bubbles?.[0]||activeTemplate||makeBubble(0)});if(prior){scene.assetId=prior.assetId;for(const k of ['photoFit','filter','digicamStrength','digicamStamp','digicamDate','zoom','photoX','photoY','cameraMotion'])scene[k]=prior[k];if(prior.cameraKeyframes)scene.cameraKeyframes=copy(prior.cameraKeyframes)}
     }
     const sourceBubbles=scene.bubbles;
     scene.name=string(next.name??scene.name,'场景名',40);

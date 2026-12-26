@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-MITNC-1.1
 import { normalizeClipOrder, orderedPages } from './clip-order.mjs';
+import { normalizeSoundtrack } from './sound-project.mjs';
+import { normalizeCameraKeyframes } from './camera-motion.mjs';
 
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id)
   && !['__proto__', 'constructor', 'prototype'].includes(id);
@@ -10,7 +12,7 @@ const own = (value, key) => value && Object.hasOwn(value, key);
 const cloneBubble = bubble => copy(bubble);
 
 const localKeys = ['photoFit','filter','digicamStrength','digicamStamp','digicamDate',
-  'zoom','photoX','photoY','bubbles','clipOrder','clipHolds','clipPauses','cameraMotion'];
+  'zoom','photoX','photoY','bubbles','clipOrder','clipHolds','clipPauses','cameraMotion','cameraKeyframes'];
 const globalKeys = ['title','ratio','sourceWidth','sourceHeight','anim','loop','mode'];
 const sceneDefaults = {photoFit:'contain',filter:'none',digicamStrength:80,digicamStamp:true,
   digicamDate:'2004-06-18',zoom:100,photoX:50,photoY:50,cameraMotion:'none',minDuration:1.2,transition:'cut',clipPauses:{}};
@@ -31,7 +33,7 @@ function fresh(reserved, makeId, prefix) {
 }
 
 function reservedIds(project) {
-  const ids = new Set(Object.keys(project.assets || {}).filter(validId));
+  const ids = new Set([...Object.keys(project.assets || {}),...Object.keys(project.soundAssets || {}),...(Array.isArray(project.soundClips) ? project.soundClips.map(c=>c?.id) : [])].filter(validId));
   for (const scene of project.scenes || []) {
     if (validId(scene.id)) ids.add(scene.id);
     for (const b of scene.bubbles || []) {
@@ -133,7 +135,7 @@ export function normalizeSceneProject(raw, makeId, normalizeLegacy) {
     scenes:[], assets:Object.create(null), activeSceneId:null};
   project.sourceWidth = dimension(raw.sourceWidth);
   project.sourceHeight = dimension(raw.sourceHeight);
-  const reserved = reservedIds({scenes:prepared.map(p => ({...p.legacy,id:p.raw.id})), assets:v2 ? raw.assets : {}});
+  const reserved = reservedIds({scenes:prepared.map(p => ({...p.legacy,id:p.raw.id})), assets:v2 ? raw.assets : {},soundAssets:raw.soundAssets,soundClips:raw.soundClips});
   const seen = new Set(), assetRemap = new Map(), roleRemap = new Map(), sceneRemap = new Map();
 
   if (v2 && raw.assets && typeof raw.assets === 'object' && !Array.isArray(raw.assets)) {
@@ -160,6 +162,8 @@ export function normalizeSceneProject(raw, makeId, normalizeLegacy) {
     const scene = { ...localFrom(legacy), id, name:String(v2 ? s.name || '场景 '+(i+1) : '场景 1').slice(0,40),
       assetId,minDuration:normalizeDuration(v2 ? s.minDuration : undefined),
       transition:typeof s.transition === 'string' && s.transition ? s.transition.slice(0,30) : 'cut' };
+    if (own(s,'cameraKeyframes') || scene.cameraMotion==='custom') scene.cameraKeyframes=normalizeCameraKeyframes(s.cameraKeyframes,scene);
+    else delete scene.cameraKeyframes;
     const pageRemap = new Map(), rolesInScene = new Set();
     for (const b of scene.bubbles) {
       b.id = assign(b.id,'bubble');
@@ -190,6 +194,7 @@ export function normalizeSceneProject(raw, makeId, normalizeLegacy) {
   const asset = assetFor(project, project.scenes[0].id);
   project.sourceWidth ||= asset?.width || 0;
   project.sourceHeight ||= asset?.height || 0;
+  normalizeSoundtrack(project,raw,makeId);
   return bindActiveScene(project, makeId);
 }
 

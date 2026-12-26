@@ -1,0 +1,116 @@
+/* Audio and camera are secondary editors, using the same warm paper and
+   graphite chrome. The sound track's coordinates remain timeline-owned. */
+#soundOpen{font-size:12px;white-space:nowrap}
+#soundOpen svg{width:18px;height:18px;flex:none}
+body[data-layout=portrait] #soundOpen,
+body[data-layout=landscape] #soundOpen{width:44px;height:44px;min-height:44px;padding:0}
+body[data-layout=portrait] #soundOpen span,
+body[data-layout=landscape] #soundOpen span{display:none}
+body[data-layout=portrait] .timeline-actions{gap:3px}
+body[data-layout=landscape] .timeline-actions{gap:2px}
+/* In narrow landscape, the timeline's first header row is an action bar;
+   playback and timecode retain their original second row. */
+body[data-layout=landscape][data-mobile-panel=""] .timeline-head{grid-template-rows:44px 40px}
+body[data-layout=landscape][data-mobile-panel=""] .timeline-actions{grid-column:1/-1;grid-row:1;justify-self:end}
+body[data-layout=landscape][data-mobile-panel=""] .timeline-title>div{grid-column:1;white-space:nowrap}
+body[data-layout=landscape][data-mobile-panel=""] .timeline-title strong{font-size:11px}
+@media(max-width:850px) and (orientation:landscape){
+  body[data-layout=landscape][data-mobile-panel=""] .timeline-title>div{display:none}
+}
+@media(max-width:650px) and (orientation:landscape){
+  body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""]) .timeline-head{display:flex;flex-wrap:wrap;justify-content:space-between;height:auto}
+}
+@media(max-width:359px){
+  body[data-layout=portrait] #soundOpen{width:44px;min-width:44px}
+  body[data-layout=portrait] .timecode{padding:0 2px}
+  body[data-layout=portrait] .timeline-actions{gap:2px}
+  body[data-layout=portrait] .timeline-title{gap:2px}
+}
+.studio-dialog{
+  padding:0;
+  max-width:calc(100vw - 24px);
+  width:min(640px,calc(100vw - 24px));
+  max-height:calc(var(--app-height,100dvh) - 24px);
+  border-radius:16px;
+  overflow:hidden;
+}
+.studio-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.studio-head{flex:0 0 auto;margin:0;padding:8px 16px;border-bottom:1px solid var(--line)}
+.studio-head .icon-btn{width:44px;height:44px;min-height:44px}
+.studio-scroll{
+  padding:12px 16px;
+  min-width:0;min-height:0;
+  flex:1 1 auto;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--scroll) transparent;
+}
+.studio-footer{flex:0 0 auto;padding:8px 16px 12px;border-top:1px solid var(--line);background:var(--paper);display:flex;align-items:center;gap:8px;min-width:0}
+.studio-footer:has(>p:empty){display:none}
+.studio-footer p{min-width:0;overflow-wrap:anywhere}
+.studio-footer p:is(.error,[data-status=error]){color:var(--danger)}
+.sound-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.sound-toolbar button{height:44px;min-height:44px}
+#soundRows{display:grid;gap:12px;min-width:0}
+.sound-row{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
+.sound-row-head{min-width:0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.sound-row-head :is(strong,h3){font-size:13px;font-weight:650;min-width:0;word-break:break-all}
+.sound-row-head input{flex:1 1 150px;min-width:0;font-weight:550}
+.sound-actions{display:flex;align-items:center;gap:2px;flex:none}
+.sound-actions button{width:40px;height:40px;min-height:40px;padding:0}
+.sound-actions svg{width:18px;height:18px;flex:none}
+.sound-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;min-width:0}
+.sound-fields label{display:grid;gap:3px;color:var(--sub);font-size:12px;min-width:0}
+.sound-fields :is(input,select){min-width:0;width:100%;max-width:100%;font-variant-numeric:tabular-nums;padding-inline:8px}
+#cameraDialog{width:min(570px,calc(100vw - 24px))}
+.camera-endpoints{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.camera-endpoint{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:6px 6px 8px;border:1px solid var(--line);background:var(--quiet);border-radius:10px;text-align:center;color:var(--sub)}
+.camera-endpoint canvas{width:100%;height:auto;display:block;aspect-ratio:16/9;object-fit:contain;border-radius:6px;background:var(--stage-bg)}
+.camera-endpoint span{font-size:12px;font-weight:600}
+.camera-endpoint:is([aria-pressed=true],.active,.selected){border-color:var(--focus);background:var(--accent2);box-shadow:inset 0 0 0 1px var(--focus);color:var(--accent)}
+.camera-controls{min-width:0}
+.camera-controls .sliderline{margin:13px 0}
+.camera-ease-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:8px;margin:10px 0}
+.camera-ease-row label{font-size:13px;font-weight:600}
+.camera-ease-row select,.camera-ease-row .select-shell{width:100%;min-width:0}
+.camera-follow{min-height:40px;font-size:13px}
+.camera-footer{justify-content:space-between}
+.camera-footer-actions{display:flex;gap:6px;min-width:0}
+.camera-footer button{height:44px;min-height:44px}
+@media(max-width:640px){
+  .studio-scroll{padding:10px 12px}
+  .studio-head,.studio-footer{padding-inline:12px}
+  .sound-actions button{width:44px;height:44px;min-height:44px}
+}
+@media(max-width:440px){
+  .studio-dialog,#cameraDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(var(--app-height,100dvh) - 12px)}
+  .sound-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .sound-row-head{gap:4px}
+  .camera-controls .sliderline{margin:9px 0}
+  .camera-footer{gap:4px}
+  .camera-footer button{padding-inline:8px}
+}
+@media(max-height:420px) and (orientation:landscape){
+  .studio-dialog{max-height:calc(var(--app-height,100dvh) - 12px)}
+  .studio-head{padding-block:2px}
+  .studio-scroll{padding-block:8px}
+  .studio-footer{padding-block:4px}
+  .camera-scroll{display:grid;grid-template-columns:minmax(130px,.9fr) minmax(0,1.1fr);gap:10px;align-items:start}
+  .camera-endpoints{grid-template-columns:1fr;gap:6px}
+  .camera-endpoint{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:4px}
+  .camera-endpoint canvas{max-height:80px}
+  .camera-endpoint span{max-width:48px;white-space:normal}
+  .camera-controls .sliderline{margin:0 0 8px}
+  .camera-controls .sliderline label{min-height:20px}
+  .camera-ease-row{margin-block:4px}
+  .camera-follow{min-height:28px}
+}
+/* Real sound controller rows include source details and selection. */
+.sound-row-name{flex:1 1 136px;display:grid;gap:3px;min-width:0}
+.sound-row-name .sound-name{overflow-wrap:anywhere;word-break:normal}
+.sound-row-name .sound-meta{line-height:1.4;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+.sound-row.selected{border-color:var(--focus)}
+.sound-actions button[aria-pressed=true]{background:var(--accent2);color:var(--accent)}
+.sound-empty{color:var(--sub);font-size:13px;padding:16px 8px;text-align:center;line-height:1.5}
+.sound-footer #soundSummary.sound-error{color:var(--danger)}
