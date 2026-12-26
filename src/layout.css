@@ -3,7 +3,7 @@
    The artwork, theme, pixel branding and existing editing model stay intact. */
 :root{
   --u:4px;--gap-2:8px;--gap-3:12px;--gap-4:16px;--gap-5:20px;
-  --control-h:40px;--icon-box:20px;--control-radius:10px;--panel-radius:16px;
+  --control-h:40px;--icon-box:20px;--control-radius:9px;--panel-radius:15px;
   --layout-gutter:16px;--layout-gap:12px;--left-col:clamp(208px,16.5vw,264px);--right-col:clamp(232px,19vw,304px);
 }
 *,*::before,*::after{-webkit-tap-highlight-color:transparent}
@@ -11,11 +11,11 @@ body{overflow:hidden;text-rendering:optimizeLegibility}
 button,select,input,textarea{font-family:inherit}
 button svg,.icon-btn svg,.soft svg,.ghost svg,.primary svg{flex:0 0 var(--icon-box);width:var(--icon-box);height:var(--icon-box);vertical-align:middle}
 button:not(:disabled):focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-button:active:not(:disabled){transform:scale(.955)}
+
 .panel,.stage{border-radius:var(--panel-radius)}
 .panel-head{display:flex;align-items:center;gap:8px;min-height:44px;padding:0;margin:0 0 12px}
 .panel-head>.section-number{display:none}
-.panel-head h2,.stage-title{font-size:17px;line-height:24px;font-weight:750;letter-spacing:0}
+.panel-head h2,.stage-title{font-size:16px;line-height:24px;font-weight:650;letter-spacing:0}
 .selected-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .selected-head h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mini-actions{display:flex;align-items:center;gap:4px;flex:none}
@@ -47,11 +47,13 @@ button .select-chevron svg{width:18px;height:18px;flex:0 0 18px}
 .sample-photo{height:32px;min-height:32px;line-height:20px;margin:4px 0 12px;padding:0 4px;justify-self:start;width:max-content}
 .photo-panel .control-row:last-of-type{margin-bottom:8px}
 .panel-sub{height:40px;min-height:40px;display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
-.panel-sub h3{font-size:14px;line-height:20px;font-weight:700;min-width:0}
+.panel-sub h3{font-size:14px;line-height:20px;font-weight:650;min-width:0}
 .panel-sub .micro{padding:0 8px;min-height:36px;font-size:12px}
-.style-tabs,.inspector-tabs,.theme-choice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:4px;padding:4px;border-radius:12px;background:var(--quiet);margin:0 0 12px;align-items:stretch}
+.style-tabs,.inspector-tabs,.theme-choice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:4px;padding:2px 0 5px;border-bottom:1px solid var(--line);border-radius:0;background:transparent;margin:0 0 12px;align-items:stretch}
 .style-tabs button,.inspector-tabs button,.theme-choice button{height:36px;min-height:36px;border-radius:8px;padding:0 4px;line-height:20px;font-size:12px;font-weight:600;white-space:nowrap}
-.style-tabs button.selected{background:var(--surface);color:var(--badge-ink);box-shadow:0 1px 3px #0001}
+:is(.style-tabs,.inspector-tabs,.theme-choice) button{color:var(--sub)}
+:is(.style-tabs,.inspector-tabs,.theme-choice) button:hover:not(.active):not(.selected){background:var(--quiet)}
+.style-tabs button.selected,.inspector-tabs .active,.theme-choice .active{background:var(--accent2);color:var(--accent);box-shadow:none}
 .style-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 8px}
 .style-item{display:grid;grid-template-rows:minmax(0,1fr) 16px;align-items:center;justify-items:center;gap:4px;min-height:72px;border-radius:12px;padding:6px 4px}
 .style-item canvas{max-width:100%;width:100%;height:42px}
@@ -87,7 +89,7 @@ button .select-chevron svg{width:18px;height:18px;flex:0 0 18px}
 .timeline-actions{display:flex;align-items:center;gap:4px;justify-self:end}
 .timeline-head .soft{height:var(--control-h);min-height:var(--control-h);padding:0 10px;font-size:12px}
 .tracks-toggle{display:none}
-.timecode{display:inline-flex;align-items:center;justify-content:center;line-height:20px;height:28px;min-width:100px;padding:0 8px;font-size:12px}
+.timecode{font-family:var(--clock-font);font-weight:550;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;line-height:20px;height:28px;min-width:100px;padding:0 8px;font-size:12px}
 .scrub,.timeline .scrub{margin:0;min-height:20px;height:20px;display:flex;align-items:center}
 #seek{width:100%;margin:0}
 .clips{display:flex;align-items:stretch;gap:8px;min-height:84px;height:84px;padding:2px 2px 6px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
@@ -129,8 +131,10 @@ body[data-layout=desktop] .doc-title input{min-height:28px;height:28px;padding:0
 body[data-layout=desktop] .top-actions{display:flex;align-items:center;gap:4px}
 body[data-layout=desktop] .workspace{flex:1 1 0;height:0;min-height:0;width:100%;margin:0;padding:var(--layout-gap) var(--layout-gutter) var(--layout-gutter);display:grid;grid-template-columns:var(--left-col) minmax(0,1fr) var(--right-col);grid-template-rows:minmax(0,1fr);gap:var(--layout-gap);overflow:hidden}
 body[data-layout=desktop] .left-panel,body[data-layout=desktop] .right-panel{min-width:0;min-height:0;height:100%;max-height:none;padding:12px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent;align-self:stretch;display:block}
-body[data-layout=desktop] .left-panel{grid-column:1;grid-row:1}
-body[data-layout=desktop] .right-panel{grid-column:3;grid-row:1}
+body[data-layout=desktop] :is(.left-panel,.right-panel){background:transparent;border-color:transparent;border-radius:0;box-shadow:none}
+body[data-layout=desktop] .left-panel{grid-column:1;grid-row:1;border-right-color:var(--line)}
+body[data-layout=desktop] .inspector-bottom{background:var(--bg);font-weight:550}
+body[data-layout=desktop] .right-panel{grid-column:3;grid-row:1;border-left-color:var(--line)}
 body[data-layout=desktop] .center{grid-column:2;grid-row:1;display:flex;flex-direction:column;min-height:0;min-width:0;height:100%;align-self:stretch;gap:12px}
 body[data-layout=desktop] .stagebar{height:44px;min-height:44px;flex:0 0 44px;padding:0 4px}
 body[data-layout=desktop] .stage{flex:1 1 0;min-height:0;display:flex;padding:12px 12px 40px;align-items:center;justify-content:center}
@@ -341,3 +345,17 @@ body[data-layout=landscape][data-mobile-panel=""] .clip-wave{width:calc(100% - 6
 body[data-layout=landscape][data-mobile-panel=""] .timeline .scrub{flex:0 0 20px;height:20px}
 @media(max-height:330px){body[data-layout=landscape][data-mobile-panel=""] .center{grid-template-rows:24px minmax(0,1fr)}body[data-layout=landscape][data-mobile-panel=""] .timeline{padding:6px}body[data-layout=landscape][data-mobile-panel=""] .timeline-head{grid-template-rows:32px 36px;grid-template-columns:36px 36px minmax(0,1fr)}body[data-layout=landscape][data-mobile-panel=""] .timeline-title .play-btn,body[data-layout=landscape][data-mobile-panel=""] .timeline-title #stop{width:36px;height:36px;min-height:36px}body[data-layout=landscape][data-mobile-panel=""] #addPage{height:32px;width:32px;min-height:32px}}
 @media(max-width:700px){body[data-layout=landscape] .doc-title{display:none}}
+
+/* Make the work surface quieter than the illustration; keep soft corners for
+   cards people can open, swatches, and the touch dock. */
+.panel{box-shadow:none}
+.stage-help .hint{background:color-mix(in srgb,var(--paper) 84%,transparent);border-color:transparent;font-weight:500}
+.stage-help .hint b{font-weight:600}
+.style-item,.motion-grid button,.personality-grid button{border-radius:9px}
+#canvas{box-shadow:0 7px 18px #1f221827}
+:root[data-theme=dark] #canvas{box-shadow:0 7px 18px #0005}
+.mobile-dock button:before{border-radius:11px;transform:scale(.96);transition:transform .18s var(--ease-out),opacity .16s var(--ease-out)}
+.mobile-dock button.active:before{transform:scale(1)}
+@media(prefers-reduced-motion:reduce){
+  button:active:not(:disabled),input[type=checkbox]:not(.switch input):active{transform:none}
+}

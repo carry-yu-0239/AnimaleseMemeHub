@@ -75,7 +75,8 @@ export function enhanceSelects() {
       if(['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();openMenu(select);}
     };
     list.onkeydown=e=>{
-      if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();closeMenu(true);return;}
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu(true);return;}
+      if(e.key==='Tab'){closeMenu(true);return;}
       if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();e.stopPropagation();focusOption(select,e.key==='Home'?0:e.key==='End'?optionsOf(select).length-1:focusIndex+(e.key==='ArrowDown'?1:-1));}
     };
     select.addEventListener('change',()=>syncSelect(select));
