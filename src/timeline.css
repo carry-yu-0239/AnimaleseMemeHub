@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: LicenseRef-MITNC-1.1
+   Editing rhythm: ordered clips, true speech timing and direct canvas actions. */
+.timeline-zoom{font-variant-numeric:tabular-nums;min-width:0}
+.timeline-zoom svg{width:18px;height:18px;flex:0 0 18px}
+.timeline-zoom span{min-width:36px;text-align:center}
+.timeline .scrub{height:32px;min-height:32px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:0 4px}
+.time-ruler{position:relative;height:14px;min-height:14px;line-height:12px;color:var(--sub);font-size:10px;font-variant-numeric:tabular-nums;user-select:none}
+.time-ruler span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.time-ruler span:first-child{transform:none}
+.time-ruler span:last-child{transform:translateX(-100%)}
+.time-ruler span:after{content:'';position:absolute;width:1px;height:3px;background:var(--scroll);bottom:-4px;left:50%}
+.time-ruler span:first-child:after{left:0}.time-ruler span:last-child:after{left:auto;right:0}
+.timeline #seek{margin:0;flex:none;width:100%}
+.selected-clip-info{font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--sub);font-size:11px}
+#timelineLabel{flex:none}
+.clips{gap:8px;height:94px;min-height:94px;padding:2px 3px 6px;scrollbar-width:thin;overscroll-behavior:contain}
+.clips .clip,.timeline-drag-ghost{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:22px 20px minmax(18px,1fr);
+ min-width:0;max-width:none;min-height:0;
+ flex:0 0 var(--clip-wide,160px)!important;
+ width:var(--clip-wide,160px);height:100%;
+ border-radius:10px;padding:6px 8px 6px;gap:3px;
+ justify-items:stretch;justify-content:stretch;align-items:center;color:var(--ink);
+ background:var(--quiet);border:1px solid var(--line);
+ cursor:grab;overflow:visible;transition:border-color .16s var(--ease-out),background .18s var(--ease-out),box-shadow .18s var(--ease-out);
+ user-select:none;touch-action:pan-x;
+}
+.clips .clip.active{border-color:var(--focus);background:var(--accent2);box-shadow:0 0 0 1px var(--focus)}
+.clips .clip.playing{background:var(--accent2);border-color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus)}
+.clip-top{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px;align-items:center;min-width:0;width:100%;line-height:18px;height:22px}
+.clip-top .clip-grip{display:grid!important;place-items:center;width:22px;height:22px;min-width:22px;color:var(--sub)!important;cursor:grab;touch-action:none;border-radius:6px}
+.clip-top .clip-grip:before{display:none!important}
+.clip-grip svg{width:17px;height:17px;flex:none;stroke-width:1.8}
+.clip-grip:hover{background:var(--tap);color:var(--accent)!important}
+.clip-top .clip-role{display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11px;color:var(--ink)}
+.clip-top .clip-role:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--clip-accent,var(--focus));flex:none}
+.clip-duration{font-variant-numeric:tabular-nums;font-size:11px;font-weight:700;line-height:18px;color:var(--badge-ink)}
+.clip-top .clip-role,.clip-top .clip-duration{max-width:100%}
+.clip-text{font-size:12px;font-weight:600;line-height:20px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip-meter{position:relative;height:20px;min-height:20px;width:100%;border-radius:6px;background:var(--line);overflow:visible;align-self:end;border:1px solid var(--line)}
+.clip-hold{position:absolute;left:var(--speech-end,75%);right:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 4px,var(--sub) 4px 5px,transparent 5px 8px);opacity:.27;border-radius:0 5px 5px 0;pointer-events:none}
+.clip-meter i{position:absolute;top:4px;bottom:4px;width:1.5px;border-radius:2px;background:var(--focus);pointer-events:none;opacity:.8}
+.clip-progress-line{position:absolute;top:-2px;bottom:-2px;left:var(--clip-progress,0%);width:2px;background:var(--accent);border-radius:2px;pointer-events:none;opacity:0}
+.clip.playing .clip-progress-line{opacity:1}
+.clip-trim{position:absolute!important;right:-3px;top:-4px;width:24px!important;min-width:24px;height:26px!important;min-height:26px!important;display:flex;align-items:center;justify-content:center;border-radius:7px;padding:0!important;background:var(--paper);border:1px solid var(--line);color:var(--sub);cursor:ew-resize;touch-action:none;z-index:2;opacity:.7}
+.clip-trim span{width:6px;height:12px;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor}
+.clip-trim:hover,.clip-trim:focus-visible,.clip.trimming .clip-trim{opacity:1;background:var(--accent2);color:var(--ink);border-color:var(--focus)}
+.clip.trimming{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.clip-trim:active{transform:none!important}
+.clip-grip:active{cursor:grabbing}
+.timeline-dragging,.timeline-dragging *{cursor:grabbing!important}
+.timeline-drag-ghost{box-shadow:0 15px 34px #162d2560;border-color:var(--focus);background:var(--paper);opacity:.97;z-index:10000;pointer-events:none;overflow:hidden}
+.clip.drag-source{opacity:.3;border-style:dashed;box-shadow:none}
+.clip.drop-before::before,.clip.drop-after::after{content:'';position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--accent);border-radius:3px;z-index:5;box-shadow:0 0 0 1px var(--paper);pointer-events:none}
+.clip.drop-before::before{left:-6px}.clip.drop-after::after{right:-6px}
+body[data-layout=landscape][data-mobile-panel=""] .clips .clip{width:100%;height:max(78px,var(--clip-tall,78px));min-height:max(78px,var(--clip-tall,78px));flex:0 0 max(78px,var(--clip-tall,78px))!important;min-width:0!important;max-width:none;touch-action:pan-y}
+body[data-layout=landscape][data-mobile-panel=""] .clip.drop-before::before,body[data-layout=landscape][data-mobile-panel=""] .clip.drop-after::after{top:auto;bottom:auto;left:-3px;right:-3px;width:auto;height:3px}
+body[data-layout=landscape][data-mobile-panel=""] .clip.drop-before::before{top:-5px}body[data-layout=landscape][data-mobile-panel=""] .clip.drop-after::after{bottom:-5px}
+body[data-layout=landscape][data-mobile-panel=""] .clip-trim{cursor:ns-resize}
+body[data-layout=landscape][data-mobile-panel=""] .timeline .scrub{height:32px;min-height:32px;flex:0 0 32px}
+body[data-layout=landscape][data-mobile-panel=""] .timeline-zoom{display:none}
+body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""]) .timeline-zoom{display:none}
+body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""]) .timeline .scrub{height:20px;min-height:20px;padding:0 2px}
+body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""]) .time-ruler{display:none}
+body[data-layout=landscape][data-mobile-panel]:not([data-mobile-panel=""]) .timeline .clips{height:88px;min-height:88px}
+body[data-layout=portrait] .clips{height:90px;min-height:90px}
+body[data-layout=portrait] .clips .clip{min-width:0!important;flex-basis:var(--clip-wide,160px)!important}
+body[data-layout=portrait] .timeline-zoom{width:40px;height:44px;padding:0;flex:none}
+body[data-layout=portrait] .timeline-zoom span{display:none}
+body[data-layout=portrait] .timeline-title>div{display:none}
+body[data-layout=portrait] .timeline .scrub{min-height:28px;height:28px;gap:4px}
+body[data-layout=portrait] .time-ruler{font-size:9px}
+body[data-layout=desktop] .timeline{gap:6px}
+body[data-layout=desktop] .timeline .clips{height:92px;min-height:92px}
+body[data-layout=desktop] .timeline-zoom{height:40px;padding:0 8px}
+body[data-layout=desktop] .timeline-title strong{font-weight:750}
+@media(max-width:359px){body[data-layout=portrait] .timeline-zoom{width:36px}body[data-layout=portrait] .timecode{font-size:10px;white-space:nowrap}body[data-layout=portrait] .timeline-actions{gap:3px}}
+@media(max-height:640px){body[data-layout=desktop] .timeline .clips{height:84px;min-height:84px}body[data-layout=desktop] .timeline .scrub{height:24px;min-height:24px;gap:2px}}
+@media(max-height:330px){body[data-layout=landscape] .timeline .scrub{min-height:26px;height:26px;gap:3px}body[data-layout=landscape][data-mobile-panel=""] .clips .clip{min-height:78px}}
+/* The canvas itself exposes actions through focus, visible handles and a compact
+   context editor. Guidance is available on hover/click, not permanent prose. */
+.canvas-help{grid-column:1;justify-self:start;color:var(--sub);width:28px;height:26px;min-height:26px;padding:3px;border-radius:8px;background:var(--paper);border:1px solid var(--line);display:grid;place-items:center}
+.canvas-help svg{width:17px;height:17px;flex:none}
+.canvas-help:hover{color:var(--accent);background:var(--surface)}
+.stage-help{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important}
+.stage-help .credit-link{grid-column:2!important;justify-self:center!important}
+.stage-help .count-badge{grid-column:3!important;justify-self:end!important}
+#canvas:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.inline-editor{position:absolute;z-index:12;display:flex;flex-direction:column;gap:8px;background:var(--paper);color:var(--ink);border:1px solid var(--focus);border-radius:12px;padding:10px;box-shadow:0 14px 38px #0004;animation:editor-pop .18s var(--ease-out);max-width:calc(100% - 16px);overflow:hidden}
+.inline-editor-head{display:grid;grid-template-columns:minmax(0,1fr) 32px 32px;gap:6px;align-items:center;font-weight:700;font-size:13px;line-height:20px}
+.inline-editor-head>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inline-editor-head .icon-btn,.inline-editor-head .primary{height:32px;width:32px;min-height:32px;padding:0;border-radius:8px}
+.inline-editor-head .primary svg,.inline-editor-head .icon-btn svg{width:18px;height:18px;flex:none}
+.inline-editor textarea{min-height:72px;height:72px;resize:vertical;max-height:150px;font-size:14px;line-height:1.6;padding:8px 10px;margin:0;border-radius:8px}
+body[data-layout=portrait] .canvas-help,body[data-layout=landscape] .canvas-help{width:26px;height:24px;min-height:24px;padding:3px}
+body[data-layout=portrait] .canvas-help svg,body[data-layout=landscape] .canvas-help svg{width:16px;height:16px}
+@media(prefers-reduced-motion:reduce){.clips .clip,.timeline-drag-ghost,.inline-editor{animation:none;transition:none}}

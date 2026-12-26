@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {formatTime,clipMetrics,speechMarks} from '../src/timeline-view.mjs';
+test('ruler formats time without rolling minutes prematurely',()=>{assert.equal(formatTime(5.28,true),'00:05.2');assert.equal(formatTime(61.01,true),'01:01.0')});
+test('timeline marks correspond to scheduled marks and hold split',()=>{let c={duration:2,lead:.2,speech:1,plan:{schedule:{events:[{type:'mark',time:.1},{type:'sound',time:.2},{type:'mark',time:.8}]}}};assert.deepEqual(speechMarks(c).map(x=>Math.round(x)),[15,50]);assert.equal(clipMetrics(c).speechPercent,60);assert.ok(clipMetrics(c,160).width>clipMetrics(c,100).width)});
