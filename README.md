@@ -8,12 +8,14 @@ AnimaleseMemeHub 是一款在浏览器中运行的 Animalese Meme 视频编辑�
 
 ## 创作工具
 
-- **画布**：本地照片、手机拍照入口、五种画幅、色调及构图调节。
+- **画布**：自动匹配导入照片原始画幅，支持完整显示、铺满裁切与手动缩放构图。
+- **Y2K Digicam**：正面直闪、高光溢出、暗部数码噪声、白平衡偏移及可编辑的橙色日期戳。
+- **像素字体**：Fusion Pixel 品牌字；App 默认使用完整融合像素字库，Web 选择后再异步载入。
 - **气泡与字幕**：17 种气泡样式，自由拖拽、缩放、旋转、翻转，独立角色与多页台词。
 - **时间轴**：排序、预览、入场动画、逐字显示、停留时长、循环播放与画面运镜。
 - **辅助配音**：8 种性格、音高、语速及音量调节，本地音节合成。
 - **导出**：PNG、WAV、MP4（设备支持 H.264/AAC 时）或 WebM，支持 JSON 项目备份、草稿恢复及撤销重做。
-- **多端界面**：桌面工作台、手机底部工具栏与可收起编辑面板，适配横屏。
+- **多端界面**：桌面左右工具栏独立滚动，画布和时间轴固定；手机底部工具栏与可收起编辑面板，支持浅色、深色和跟随系统。
 
 素材、草稿和作品均在浏览器本地处理，无需上传至服务端。
 
@@ -27,7 +29,7 @@ AnimaleseMemeHub 专注于 Animalese Meme 的视频编辑与后期编排。声�
 
 ## 本地运行与构建
 
-需要 Node.js 24+、pnpm 11 和 FFmpeg（无需 TTS 凭据）。
+需要 Node.js 24+、pnpm 11、Python 3.12+、FFmpeg（无需 TTS 凭据）。
 
 ```bash
 git clone https://github.com/carry-yu-0239/AnimaleseMemeHub.git
@@ -38,18 +40,22 @@ cd animalese-js
 git checkout 3ccf98d85309b5f4453c2bf8922155e97d409e2d
 pnpm install --frozen-lockfile --ignore-scripts
 cd ..
+python -m pip install 'fonttools[woff]==4.61.1' brotli==1.2.0
+python scripts/prepare-fonts.py
 node build.mjs
 ````
 
-打开 `dist/index.html` 即可离线使用，或将 `dist/` 部署至静态服务器。也可通过环境变量 `ANIMALESE_ROOT` 使用同版本的已有引擎目录。GitHub Actions 从固定版本上游源码构建并部署 Pages。
+打开 `dist/index.html` 即可离线使用，或将整个 `dist/` 部署至静态服务器。离线使用融合像素字时，请将 `fonts/` 目录与 HTML 放在一起。也可通过环境变量 `ANIMALESE_ROOT` 使用同版本的已有引擎目录。GitHub Actions 从固定版本上游源码构建并部署 Pages。
 
 ## 许可
 
 本项目原创部分使用 **[MIT + No Capture License 1.1（MITNC-1.1）](LICENSE)**，属于源码可用许可（source-available）。第三方部分包括 animalese-js、上游公开音节库及 fix-webm-duration，仍按各自原许可证分发；构建产物内嵌并附带完整许可清单 `LICENSES.txt`。MITNC 不覆盖第三方原始代码及素材。
 
+字体由 [TakWolf / Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) 提供，版本 2026.11.10。完整字库和独立命名的品牌子集均保留上游 OFL 1.1 等许可与第三方声明，见构建产物 `fonts/` 及 `LICENSES.txt`。
+
 许可原文来自 [the-shop/mitnc v1.1](https://github.com/the-shop/mitnc/tree/v1.1)。
 
-## 原生客户端 · v0.2.0
+## 原生客户端 · v0.3.0
 
 基于 Tauri 2，Web、Windows、Android、macOS、iOS 共用编辑器源码。当前 GitHub Actions 发布 Windows x64 安装程序及 Android ARM64 测试 APK；macOS 和 iOS 的构建入口保留，暂未发布或验收。
 

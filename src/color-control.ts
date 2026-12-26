@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.1
+let control: {input:HTMLInputElement, button:HTMLButtonElement, swatch:HTMLSpanElement, label:HTMLSpanElement, panel:HTMLDivElement, hex:HTMLInputElement} | null=null;
+const colors=['#282a25','#ffffff','#f5eedb','#c3584a','#f29b7d','#edbd3b','#739467','#375d47','#56aec1','#607dae','#9872b6','#915363','#794d38','#bf9a6a','#686c66','#111111'];
+export function syncColor(input:HTMLInputElement) {
+  if(!control||control.input!==input)return;
+  control.swatch.style.backgroundColor=input.value;control.label.textContent=input.value.toUpperCase();control.hex.value=input.value;
+  control.panel.querySelectorAll<HTMLButtonElement>('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===input.value)));
+}
+export function installColorPicker() {
+  const input=document.querySelector<HTMLInputElement>('#color');if(!input)return;
+  const shell=document.createElement('div');shell.className='color-shell';input.before(shell);shell.append(input);
+  input.classList.add('select-source');input.tabIndex=-1;input.setAttribute('aria-hidden','true');
+  const button=document.createElement('button');button.type='button';button.className='select-trigger color-trigger';button.setAttribute('aria-label','文字颜色');button.setAttribute('aria-expanded','false');button.setAttribute('aria-haspopup','dialog');
+  const swatch=document.createElement('span');swatch.className='color-current';const label=document.createElement('span');label.className='color-hex-label';button.append(swatch,label);shell.append(button);
+  const panel=document.createElement('div');panel.className='select-popup color-popup';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-label','颜色选择');document.body.append(panel);
+  const heading=document.createElement('strong');heading.textContent='文字颜色';panel.append(heading);
+  const grid=document.createElement('div');grid.className='color-grid';panel.append(grid);
+  const row=document.createElement('div');row.className='color-input-row';
+  const hex=document.createElement('input');hex.type='text';hex.maxLength=7;hex.setAttribute('aria-label','自定义十六进制颜色');hex.placeholder='#282A25';
+  const apply=document.createElement('button');apply.type='button';apply.className='primary';apply.textContent='应用';row.append(hex,apply);panel.append(row);
+  control={input,button,swatch,label,panel,hex};
+  function close(restore=false){if(panel.hidden)return;if(typeof panel.hidePopover==='function'&&panel.matches(':popover-open'))panel.hidePopover();panel.hidden=true;button.setAttribute('aria-expanded','false');if(restore)button.focus({preventScroll:true});}
+  function position(){const b=button.getBoundingClientRect(),w=Math.min(230,innerWidth-20),h=panel.offsetHeight;panel.style.width=w+'px';panel.style.left=Math.max(10,Math.min(innerWidth-w-10,b.right-w))+'px';panel.style.top=(b.bottom+h+8<innerHeight?b.bottom+5:Math.max(10,b.top-h-5))+'px';}
+  function choose(v:string){input.value=v;syncColor(input);input.dispatchEvent(new Event('change',{bubbles:true}));close(true);}
+  for(const c of colors){const b=document.createElement('button');b.type='button';b.dataset.color=c;b.setAttribute('aria-label',c.toUpperCase());b.style.backgroundColor=c;b.onclick=()=>choose(c);grid.append(b);}
+  apply.onclick=()=>{const v=hex.value.startsWith('#')?hex.value:'#'+hex.value;if(/^#[0-9a-f]{6}$/i.test(v))choose(v.toLowerCase());else{hex.setCustomValidity('请输入六位十六进制颜色');hex.reportValidity();}};
+  hex.oninput=()=>hex.setCustomValidity('');hex.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();apply.click();}};
+  button.onclick=()=>{if(!panel.hidden){close(true);return;}panel.hidden=false;if(typeof panel.showPopover==='function'){panel.setAttribute('popover','manual');panel.showPopover();}button.setAttribute('aria-expanded','true');syncColor(input);position();};
+  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target as Node)&&!button.contains(e.target as Node))close();},true);
+  document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape'){e.stopPropagation();e.preventDefault();close(true);}},true);
+  window.addEventListener('resize',()=>{if(!panel.hidden)position()});
+  document.addEventListener('scroll',()=>{if(!panel.hidden)position()},true);
+  document.querySelector('label[for="color"]')?.addEventListener('click',e=>{e.preventDefault();button.focus()});
+  input.addEventListener('change',()=>syncColor(input));syncColor(input);
+}

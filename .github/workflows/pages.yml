@@ -30,11 +30,19 @@ jobs:
           git clone https://github.com/moeru-ai/animalese-js.git animalese-js
           git -C animalese-js checkout 3ccf98d85309b5f4453c2bf8922155e97d409e2d
           pnpm --dir animalese-js install --frozen-lockfile --ignore-scripts
-      - name: Build self-contained editor
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare pinned Fusion Pixel fonts
+        run: |
+          python -m pip install 'fonttools[woff]==4.61.1' brotli==1.2.0
+          python scripts/prepare-fonts.py
+      - name: Build editor
         run: |
           node build.mjs
           test -s dist/index.html
           test -s dist/LICENSES.txt
+          test -s dist/fonts/fusion-pixel.woff2
           grep -q 'AnimaleseMemeHub' dist/index.html
           grep -q '@olcchi' dist/index.html
           touch dist/.nojekyll
