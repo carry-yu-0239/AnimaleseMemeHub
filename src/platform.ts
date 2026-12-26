@@ -26,6 +26,9 @@ export async function nativeWorkspaceGetBlob(key: string) {
 export async function nativeWorkspacePutBlob(key: string, data: string) {
   await invoke('workspace_put_blob', {key, data});
 }
+export async function nativeWorkspaceGc(expectedManifest: string) {
+  return await invoke<{count:number,bytes:number}>('workspace_gc', {expectedManifest});
+}
 export async function nativeExport(blob: Blob, filename: string, extension: string) {
   const chosen = await save({title: '保存作品', defaultPath: filename, filters: [{name: extension.toUpperCase(), extensions: [extension]}]});
   if (!chosen) return false;

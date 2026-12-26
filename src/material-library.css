@@ -1,0 +1,99 @@
+/* A device-wide material library. The editorial palette stays neutral so
+   thumbnails and audio status provide the useful visual distinctions. */
+.workspace-head-actions{display:flex;align-items:center;gap:4px;min-width:0}
+.workspace-head-actions #materialLibraryOpen{height:44px;min-height:44px;padding-inline:10px}
+.workspace-head-actions #materialLibraryOpen svg{width:18px;height:18px}
+.workspace-backup-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.workspace-backup-actions button{min-height:44px;height:44px;padding-inline:8px;font-size:12px}
+.workspace-backup-actions svg{width:18px;height:18px}
+.photo-source-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0 9px}
+.photo-source-tools .sample-photo{margin:0}
+.photo-source-tools .material-photo-link{color:var(--accent);min-height:32px;font-size:12px;padding:0 5px;gap:4px}
+.photo-source-tools .material-photo-link svg{width:16px;height:16px;flex:none}
+body[data-layout=portrait] .photo-source-tools{grid-column:2;margin:0}
+body[data-layout=landscape] .photo-source-tools{margin:0}
+body[data-layout=portrait] .material-photo-link,body[data-layout=landscape] .material-photo-link{min-height:44px}
+#materialDialog{
+  width:min(740px,calc(100vw - 24px));max-width:min(740px,calc(100vw - 24px));
+  height:fit-content;min-height:min(360px,calc(var(--app-height,100dvh) - 24px));max-height:min(780px,calc(var(--app-height,100dvh) - 24px));
+  padding:0;overflow:hidden;border-radius:16px;
+}
+#materialDialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.material-head{padding:8px 16px;margin:0;border-bottom:1px solid var(--line);flex:0 0 auto}
+.material-head h2{font-size:19px;font-weight:650}
+.material-head .icon-btn{width:44px;height:44px;min-height:44px}
+.material-tools{padding:12px 16px 8px;min-width:0;flex:0 0 auto;border-bottom:1px solid var(--line)}
+.material-command-row{display:flex;align-items:center;gap:6px;min-width:0}
+.material-command-row #materialSearch{flex:1 1 auto;min-width:0;width:100%;height:44px;min-height:44px;font-size:14px}
+.material-command-row button{flex:none;white-space:nowrap;height:44px;min-height:44px;padding-inline:10px;gap:6px}
+.material-command-row button svg{width:18px;height:18px;flex:none}
+.material-filter-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;min-width:0}
+.material-filters{display:flex;align-items:center;gap:3px;min-width:0}
+.material-filters button{color:var(--sub);font-weight:600;padding:0 14px;height:40px;min-height:40px;border-radius:8px;white-space:nowrap}
+.material-filters button:is(.active,.selected,[aria-pressed=true],[aria-selected=true]){background:var(--accent2);color:var(--accent)}
+.material-filters button:not(.active):not([aria-pressed=true]):hover{background:var(--quiet)}
+.material-pin-filter{min-height:44px;white-space:nowrap;font-size:12px;flex:none}
+.material-scroll{min-height:0;min-width:0;flex:1 1 auto;padding:10px 16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+#materialList{display:grid;gap:8px;min-width:0}
+.material-card{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}
+.material-preview,.material-thumb{width:76px;height:56px;background:var(--quiet);color:var(--sub);border-radius:6px;overflow:hidden;display:grid;place-items:center}
+.material-preview:is(img,canvas),.material-thumb:is(img,canvas),.material-preview :is(img,canvas),.material-thumb :is(img,canvas){display:block;width:100%;height:100%;object-fit:cover}
+.material-preview svg,.material-thumb svg{width:24px;height:24px}
+.material-info,.material-card-main{display:grid;gap:4px;min-width:0}
+.material-title,.material-card-title{display:flex;align-items:center;gap:5px;min-width:0;font-size:13px;font-weight:650;line-height:1.4}
+.material-title>*:not(.material-pin),.material-card-title>*:not(.material-pin){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.material-meta,.material-card-meta,.material-card-projects,.material-projects{font-size:11px;color:var(--sub);line-height:1.4;overflow-wrap:anywhere;min-width:0}
+.material-card-projects,.material-projects{color:var(--accent)}
+.material-actions,.material-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.material-actions button,.material-card-actions button{min-height:40px;height:40px;max-width:100%;white-space:nowrap;padding-inline:8px;font-size:12px}
+.material-actions .icon-btn,.material-card-actions .icon-btn{width:40px;padding:0}
+.material-actions button svg,.material-card-actions button svg{width:17px;height:17px;flex:none}
+.material-pin{color:var(--accent);white-space:nowrap;flex:none}
+button.material-pin:is(.active,[aria-pressed=true]){background:var(--accent2);color:var(--accent)}
+.material-empty,#materialList:empty{display:grid;place-items:center;gap:8px;color:var(--sub);font-size:13px;padding:24px 8px;text-align:center}
+.material-empty svg{height:28px;width:28px}
+.material-footer{padding:8px 16px 10px;background:var(--paper);border-top:1px solid var(--line);flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+#materialStatus{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px}
+#materialStatus:is(.error,[role=alert],[data-status=error]){color:var(--danger)}
+#materialCount{flex:none;color:var(--sub);font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+  .material-head,.material-tools,.material-scroll,.material-footer{padding-inline:12px}
+  .material-filters button,.material-actions button,.material-card-actions button{height:44px;min-height:44px}
+  .material-actions .icon-btn,.material-card-actions .icon-btn{width:44px}
+  .material-card{grid-template-columns:64px minmax(0,1fr);gap:6px 9px}
+  .material-preview,.material-thumb{width:64px;height:48px}
+  .material-actions,.material-card-actions{grid-column:1/-1;padding-top:3px;border-top:1px solid var(--line)}
+}
+@media(max-width:440px){
+  #materialDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:calc(var(--app-height,100dvh) - 12px);min-height:0;max-height:calc(var(--app-height,100dvh) - 12px);border-radius:14px}
+  .material-command-row{gap:4px}
+  .material-command-row button{padding-inline:6px;gap:4px;font-size:12px}
+  .material-command-row button svg{width:16px;height:16px}
+  .material-filters button{padding-inline:11px}
+}
+@media(max-height:420px) and (orientation:landscape){
+  #materialDialog{height:calc(var(--app-height,100dvh) - 12px);min-height:0;max-height:calc(var(--app-height,100dvh) - 12px)}
+  .material-head{padding-block:1px}
+  .material-tools{padding-block:4px}
+  .material-filter-row{margin-top:4px}
+  .material-scroll{padding-block:6px}
+  .material-footer{padding-block:4px}
+  .material-card{grid-template-columns:58px minmax(0,1fr) auto;gap:6px;padding:6px}
+  .material-preview,.material-thumb{width:58px;height:44px}
+  .material-actions,.material-card-actions{grid-column:auto;border-top:0;padding:0;gap:2px}
+  .material-actions button,.material-card-actions button{padding-inline:6px}
+}
+#materialCleanupConfirmDialog{width:min(350px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:16px;border-radius:13px}
+#materialCleanupConfirmTitle{font-size:16px;line-height:1.4;margin:0 0 9px}
+.material-confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.material-confirm-actions button{height:44px;min-height:44px}
+/* Controller labels stay visible even when three material actions share a row. */
+.material-title .material-pinned-tag{font-size:10px;font-weight:500;color:var(--accent);background:var(--accent2);padding:2px 4px;border-radius:4px;flex:none;white-space:nowrap}
+.material-meta,.material-card-meta{display:flex;flex-wrap:wrap;gap:3px 8px}
+.material-actions,.material-card-actions{flex-wrap:wrap}
+.material-actions button[aria-pressed=true]{background:var(--accent2);color:var(--accent)}
+#materialStatus.material-error{color:var(--danger)}
+.material-empty strong{font-weight:550}
+@media(max-width:640px){
+  .material-actions button:has(span)>svg,.material-card-actions button:has(span)>svg{display:none}
+}

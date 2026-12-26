@@ -107,6 +107,25 @@ function manifestCopy(value) {
     }
     return validateWorkspaceManifest(JSON.parse(text));
 }
+// Semantic equality ignores object key order, but not array order or values.
+// Matches native's parsed JSON equality guard before deleting any media.
+function sameJson(a, b) {
+    const pending = [[a, b]];
+    while (pending.length) {
+        const [left, right] = pending.pop();
+        if (left === right) continue;
+        if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
+        if (Array.isArray(left) !== Array.isArray(right)) return false;
+        const keys = Object.keys(left);
+        if (keys.length !== Object.keys(right).length) return false;
+        for (const key of keys) {
+            if (!Object.hasOwn(right, key)) return false;
+            pending.push([left[key], right[key]]);
+        }
+    }
+    return true;
+}
+
 function inputBlobs(value) {
     if (value == null) return [];
     if (value instanceof Map) return [...value.entries()];
@@ -211,6 +230,7 @@ export function createWorkspaceStore({
     nativeSave,
     nativeGetBlob,
     nativePutBlob,
+    nativeGc,
     indexedDB = globalThis.indexedDB,
 } = {}) {
     let saveQueue = Promise.resolve();
@@ -221,27 +241,49 @@ export function createWorkspaceStore({
     // character count. The manifest always contains hashes, never these values.
     const verified = new Map();
     let verifiedChars = 0;
-    async function verifyBlob(key, data) {
+    function cachedVerified(key, data) {
         const prior = verified.get(key);
-        if (prior !== undefined && prior === data) {
+        if (prior === undefined || prior !== data) return false;
+        verified.delete(key);
+        verified.set(key, prior);
+        return true;
+    }
+    function rememberVerified(key, data) {
+        if (data.length > VERIFY_CACHE_CHARS) return;
+        const prior = verified.get(key);
+        if (prior !== undefined) {
             verified.delete(key);
-            verified.set(key, prior);
-            return;
+            verifiedChars -= prior.length;
         }
+        while (verified.size > 0 && (verified.size >= 24 || verifiedChars + data.length > VERIFY_CACHE_CHARS)) {
+            const [oldKey, oldData] = verified.entries().next().value;
+            verified.delete(oldKey);
+            verifiedChars -= oldData.length;
+        }
+        verified.set(key, data);
+        verifiedChars += data.length;
+    }
+    function clearVerified() {
+        verified.clear();
+        verifiedChars = 0;
+    }
+    async function verifyBlob(key, data) {
+        if (cachedVerified(key, data)) return;
         await validatedBlob(key, data);
-        if (data.length <= VERIFY_CACHE_CHARS) {
-            if (prior !== undefined) {
-                verified.delete(key);
-                verifiedChars -= prior.length;
-            }
-            while (verified.size > 0 && (verified.size >= 24 || verifiedChars + data.length > VERIFY_CACHE_CHARS)) {
-                const [oldKey, oldData] = verified.entries().next().value;
-                verified.delete(oldKey);
-                verifiedChars -= oldData.length;
-            }
-            verified.set(key, data);
-            verifiedChars += data.length;
+        rememberVerified(key, data);
+    }
+    // GC verification must happen inside the readwrite transaction. Awaiting
+    // SubtleCrypto would let IDB auto-commit/inactivate between requests.
+    // The same UTF-8 digest and URI checks are used synchronously (or an exact
+    // previously verified immutable string can be reused).
+    function verifyBlobInTransaction(key, data) {
+        if (cachedVerified(key, data)) return;
+        checkKey(key);
+        checkData(data);
+        if (sha256Fallback(new TextEncoder().encode(data)) !== key) {
+            throw new Error('素材完整性校验失败：' + key);
         }
+        // Do not retain GC-scanned orphan payloads in the verification cache.
     }
 
     // Serialize commits on this instance even if the caller gives it several
@@ -371,5 +413,84 @@ export function createWorkspaceStore({
         });
     }
 
-    return {load, save, getBlob, putBlob};
+    /**
+     * Explicit, conservative garbage collection. The expected current index
+     * must match the durable one. This is never a background save side effect:
+     * both the saved index and recovery copy (including trash/library refs)
+     * are validated, then their union protects every still-reachable blob.
+     */
+    function collectUnused(expectedManifest) {
+        let expected;
+        try { expected = manifestCopy(expectedManifest); }
+        catch (error) { return Promise.reject(error); }
+        return enqueue(async () => {
+            if (native) {
+                try {
+                    if (typeof nativeGc !== 'function') throw new Error('当前客户端不支持素材清理');
+                    const result = await nativeGc(JSON.stringify(expected));
+                    if (!result || !Number.isSafeInteger(result.count) || result.count < 0 ||
+                        !Number.isSafeInteger(result.bytes) || result.bytes < 0) {
+                        throw new Error('客户端返回的清理结果无效');
+                    }
+                    knownKeys.clear();
+                    for (const key of workspaceBlobKeys(expected)) knownKeys.add(key);
+                    clearVerified();
+                    return {count: result.count, bytes: result.bytes};
+                } catch (error) {
+                    // Native filesystem deletion may have progressed before an
+                    // I/O error. Clear hints so a future save can re-put bytes.
+                    knownKeys.clear();
+                    clearVerified();
+                    throw error;
+                }
+            }
+            const result = await runTransaction(indexedDB, [MANIFEST_STORE, MEDIA_STORE], 'readwrite', async tx => {
+                const workspaces = tx.objectStore(MANIFEST_STORE);
+                const media = tx.objectStore(MEDIA_STORE);
+                const currentRaw = await requestResult(workspaces.get(CURRENT));
+                if (currentRaw === undefined) throw new Error('项目库尚未保存，不能清理素材');
+                // No recovery fallback for deletion: corruption of either
+                // index must be repaired before this destructive operation.
+                let current, previous = null;
+                try { current = manifestCopy(currentRaw); }
+                catch (error) { throw new Error('当前项目库索引损坏，不能清理素材', {cause:error}); }
+                if (!sameJson(current, expected)) throw new Error('项目库已变更，请重新保存或刷新后再清理');
+                const previousRaw = await requestResult(workspaces.get(PREVIOUS));
+                if (previousRaw !== undefined) {
+                    try { previous = manifestCopy(previousRaw); }
+                    catch (error) { throw new Error('项目库恢复副本损坏，不能清理素材', {cause:error}); }
+                }
+                const retained = workspaceBlobKeys(current);
+                if (previous) for (const key of workspaceBlobKeys(previous)) retained.add(key);
+                // Validate the *contents*, not just the presence of referenced
+                // keys. Corruption/missing media in either index aborts GC.
+                for (const key of retained) {
+                    const data = await requestResult(media.get(key));
+                    if (data === undefined || data === null) throw new Error('项目库引用的素材不存在：' + key);
+                    verifyBlobInTransaction(key, data);
+                }
+                const keys = await requestResult(media.getAllKeys());
+                const unused = [];
+                let bytes = 0;
+                for (const key of keys) {
+                    // Unknown/legacy records are outside the content-addressed
+                    // namespace and must never be touched.
+                    if (!validKey(key) || retained.has(key)) continue;
+                    const data = await requestResult(media.get(key));
+                    verifyBlobInTransaction(key, data);
+                    unused.push(key);
+                    // Validated MIME/base64 data URI characters are all ASCII.
+                    bytes += data.length;
+                }
+                // Validate all candidates before issuing any deletion. The
+                // transaction ensures the deletions themselves are all-or-none.
+                for (const key of unused) await requestResult(media.delete(key));
+                return {count: unused.length, bytes};
+            });
+            clearVerified();
+            return result;
+        });
+    }
+
+    return {load, save, getBlob, putBlob, collectUnused};
 }

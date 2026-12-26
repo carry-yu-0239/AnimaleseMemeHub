@@ -67,6 +67,16 @@ async fn workspace_put_blob(app: AppHandle, gate: State<'_, DraftGate>, key: Str
     }).await.map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn workspace_gc(app: AppHandle, gate: State<'_, DraftGate>, expected_manifest: String) -> Result<serde_json::Value, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("workspace");
+    let gate = gate.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = gate.lock().map_err(|e| e.to_string())?;
+        workspace::gc(&dir, &expected_manifest).map_err(|e| e.to_string())
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -74,7 +84,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![load_draft, save_draft, workspace_load, workspace_save, workspace_get_blob, workspace_put_blob])
+        .invoke_handler(tauri::generate_handler![load_draft, save_draft, workspace_load, workspace_save, workspace_get_blob, workspace_put_blob, workspace_gc])
         .run(tauri::generate_context!())
         .expect("error while running AnimaleseMemeHub");
 }

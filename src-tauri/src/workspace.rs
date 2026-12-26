@@ -476,6 +476,91 @@ pub fn load(dir: &Path) -> io::Result<Option<String>> {
     Ok(None)
 }
 
+/// Explicit collection only, never invoked by save/load. Both journal slots
+/// are recovery roots, including all deleted-but-restorable projects and the
+/// media library. The caller holds the same gate as every other journal/blob
+/// operation. Guard the current snapshot against a stale editor window.
+pub fn gc(dir: &Path, expected_manifest: &str) -> io::Result<Value> {
+    if expected_manifest.len() > MANIFEST_LIMIT {
+        return Err(invalid("Oversized expected workspace manifest"));
+    }
+    if !fs::symlink_metadata(dir)?.is_dir() {
+        return Err(invalid("Invalid workspace directory"));
+    }
+    let expected: Value = serde_json::from_str(expected_manifest)
+        .map_err(|_| invalid("Invalid expected workspace manifest"))?;
+    let mut cache = CheckedBlobs::new(true);
+    let current = read_bounded(&dir.join(CURRENT), MANIFEST_LIMIT)?
+        .ok_or_else(|| invalid("Current workspace manifest is missing"))?;
+    let parsed: Value = serde_json::from_slice(&current)
+        .map_err(|_| invalid("Current workspace manifest is invalid"))?;
+    if parsed != expected {
+        return Err(invalid("Workspace changed since collection was requested"));
+    }
+    if !valid_manifest(dir, &current, &mut cache) {
+        return Err(invalid("Current workspace manifest or media reference is invalid"));
+    }
+    if let Some(previous) = read_bounded(&dir.join(PREVIOUS), MANIFEST_LIMIT)? {
+        if !valid_manifest(dir, &previous, &mut cache) {
+            return Err(invalid("Recovery workspace manifest or media reference is invalid"));
+        }
+    }
+    // cache.entries is precisely the union of strictly verified blob keys in
+    // both manifests: valid_manifest traverses every project's asset maps,
+    // regardless of deletion status, plus every library entry.
+    let blobs_dir = dir.join(BLOBS);
+    match fs::symlink_metadata(&blobs_dir) {
+        Ok(metadata) if !metadata.is_dir() => return Err(invalid("Invalid workspace blob directory")),
+        Ok(_) => (),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(serde_json::json!({"count":0,"bytes":0})),
+        Err(e) => return Err(e),
+    }
+
+    // Enumerate and validate the entire directory before any deletion. Unknown
+    // regular files, e.g. non-digest temporary files, are explicitly left alone.
+    // A symlink or directory indicates an unexpected layout: refuse collection.
+    let mut orphans = Vec::new();
+    for entry in fs::read_dir(&blobs_dir)? {
+        let entry = entry?;
+        let metadata = fs::symlink_metadata(entry.path())?;
+        if !metadata.is_file() { return Err(invalid("Unexpected workspace blob entry")); }
+        let name = entry.file_name();
+        let Some(key) = name.to_str().filter(|key| key_valid(key)) else { continue; };
+        if !cache.entries.contains_key(key) {
+            let Some((_, size)) = verify_blob(dir, key, true)? else {
+                return Err(invalid("Workspace blob disappeared during collection"));
+            };
+            if size as u64 != metadata.len() {
+                return Err(invalid("Workspace blob changed during collection"));
+            }
+            orphans.push((key.to_owned(), metadata.len()));
+        }
+    }
+
+    let mut count = 0u64;
+    let mut bytes = 0u64;
+    for (key, planned_size) in orphans {
+        // Recheck the exact safe path just before remove_file. Never follow
+        // a symbolic link or remove directories, even after the preflight.
+        let path = blob_path(dir, &key)?;
+        let metadata = fs::symlink_metadata(&path)?;
+        if !metadata.is_file() || metadata.len() != planned_size {
+            return Err(invalid("Workspace blob changed during collection"));
+        }
+        forget(&path);
+        if let Err(e) = fs::remove_file(&path) {
+            return Err(io::Error::new(e.kind(), format!("Collection interrupted after removing {count} blobs ({bytes} bytes): {e}")));
+        }
+        count += 1;
+        bytes = bytes.saturating_add(planned_size);
+    }
+    #[cfg(unix)]
+    if count > 0 {
+        if let Ok(directory) = fs::File::open(&blobs_dir) { let _ = directory.sync_all(); }
+    }
+    Ok(serde_json::json!({"count":count,"bytes":bytes}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -538,6 +623,102 @@ mod tests {
         assert_eq!(get_blob(&workspace, &key(IMAGE)).unwrap(), Some(IMAGE.into()));
         assert_eq!(get_blob(&workspace, &key(AUDIO)).unwrap(), Some(AUDIO.into()));
         assert_eq!(crate::draft::load(&legacy_dir).unwrap(), Some(legacy.into()));
+    }
+
+    #[test]
+    fn gc_preserves_both_journals_trash_library_and_legacy() {
+        let d = tempfile::tempdir().unwrap();
+        let workspace = d.path().join("workspace");
+        let legacy_dir = d.path().join("projects");
+        let legacy = r#"{"version":1,"bubbles":[{}],"title":"旧草稿"}"#;
+        crate::draft::save(&legacy_dir, legacy).unwrap();
+        setup(&workspace);
+        let first = manifest();
+        save(&workspace, &first.to_string()).unwrap();
+        let new_image = "data:image/png;base64,QUJD";
+        let trash_image = "data:image/png;base64,VFJB";
+        let library_image = "data:image/png;base64,TElC";
+        let orphan = "data:image/png;base64,T1JQ";
+        for data in [new_image, trash_image, library_image, orphan] {
+            put_blob(&workspace, &key(data), data).unwrap();
+        }
+        let mut second = first.clone();
+        second["projects"][0]["project"]["assets"]["image-a"]["blobKey"] = key(new_image).into();
+        let mut trashed = second["projects"][0].clone();
+        trashed["id"] = "trash-a".into();
+        trashed["deletedAt"] = 3.into();
+        trashed["project"]["assets"]["image-a"]["blobKey"] = key(trash_image).into();
+        second["projects"].as_array_mut().unwrap().push(trashed);
+        second["library"] = serde_json::json!([{"id":"library-a","name":"照片","kind":"image","blobKey":key(library_image)}]);
+        save(&workspace, &second.to_string()).unwrap();
+        let unknown = workspace.join(BLOBS).join("temporary-note");
+        fs::write(&unknown, b"leave alone").unwrap();
+
+        assert_eq!(gc(&workspace, &serde_json::to_string_pretty(&second).unwrap()).unwrap(),
+            serde_json::json!({"count":1,"bytes":orphan.len()}));
+        assert_eq!(get_blob(&workspace, &key(orphan)).unwrap(), None);
+        for retained in [IMAGE, AUDIO, new_image, trash_image, library_image] {
+            assert_eq!(get_blob(&workspace, &key(retained)).unwrap(), Some(retained.into()));
+        }
+        assert_eq!(fs::read(&unknown).unwrap(), b"leave alone");
+        assert_eq!(fs::read_to_string(workspace.join(CURRENT)).unwrap(), second.to_string());
+        assert_eq!(fs::read_to_string(workspace.join(PREVIOUS)).unwrap(), first.to_string());
+        assert_eq!(crate::draft::load(&legacy_dir).unwrap(), Some(legacy.into()));
+        assert_eq!(gc(&workspace, &second.to_string()).unwrap(), serde_json::json!({"count":0,"bytes":0}));
+    }
+
+    #[test]
+    fn gc_refuses_stale_missing_or_corrupt_roots_and_corrupt_orphans_without_deleting() {
+        let d = tempfile::tempdir().unwrap();
+        setup(d.path());
+        let original = manifest();
+        let orphan = "data:image/png;base64,T1JQ";
+        let bad_orphan = "data:image/png;base64,QkFE";
+        put_blob(d.path(), &key(orphan), orphan).unwrap();
+        put_blob(d.path(), &key(bad_orphan), bad_orphan).unwrap();
+        assert!(gc(d.path(), &original.to_string()).is_err());
+        save(d.path(), &original.to_string()).unwrap();
+        let mut current = original.clone();
+        current["projects"][0]["title"] = "改稿".into();
+        save(d.path(), &current.to_string()).unwrap();
+        assert!(gc(d.path(), &original.to_string()).is_err());
+        fs::write(d.path().join(PREVIOUS), b"corrupt").unwrap();
+        assert!(gc(d.path(), &current.to_string()).is_err());
+        fs::write(d.path().join(PREVIOUS), original.to_string()).unwrap();
+        fs::write(d.path().join(BLOBS).join(key(AUDIO)), b"corrupt").unwrap();
+        assert!(gc(d.path(), &current.to_string()).is_err());
+        put_blob(d.path(), &key(AUDIO), AUDIO).unwrap();
+        fs::write(d.path().join(BLOBS).join(key(bad_orphan)), b"corrupt").unwrap();
+        assert!(gc(d.path(), &current.to_string()).is_err());
+        assert_eq!(get_blob(d.path(), &key(orphan)).unwrap(), Some(orphan.into()));
+        put_blob(d.path(), &key(bad_orphan), bad_orphan).unwrap();
+        fs::write(d.path().join(CURRENT), b"invalid").unwrap();
+        assert!(gc(d.path(), &current.to_string()).is_err());
+        assert_eq!(get_blob(d.path(), &key(orphan)).unwrap(), Some(orphan.into()));
+        fs::write(d.path().join(CURRENT), current.to_string()).unwrap();
+        assert_eq!(gc(d.path(), &current.to_string()).unwrap(),
+            serde_json::json!({"count":2,"bytes":orphan.len()+bad_orphan.len()}));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn gc_refuses_symlinks_before_any_removal() {
+        use std::os::unix::fs::symlink;
+        let d = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        setup(d.path());
+        let current = manifest();
+        save(d.path(), &current.to_string()).unwrap();
+        let orphan = "data:image/png;base64,T1JQ";
+        put_blob(d.path(), &key(orphan), orphan).unwrap();
+        let victim = outside.path().join("untouchable");
+        fs::write(&victim, b"leave alone").unwrap();
+        symlink(&victim, d.path().join(BLOBS).join(key("symlink"))).unwrap();
+        assert!(gc(d.path(), &current.to_string()).is_err());
+        assert_eq!(get_blob(d.path(), &key(orphan)).unwrap(), Some(orphan.into()));
+        assert_eq!(fs::read(victim).unwrap(), b"leave alone");
+        fs::remove_file(d.path().join(BLOBS).join(key("symlink"))).unwrap();
+        assert_eq!(gc(d.path(), &current.to_string()).unwrap(), serde_json::json!({"count":1,"bytes":orphan.len()}));
     }
 
     #[test]
